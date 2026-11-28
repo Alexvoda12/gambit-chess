@@ -1,0 +1,26 @@
+# Gradle / Android Studio
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Signing material and release artifacts
+keystore.properties
+*.keystore
+*.jks
+dist/
+*.apk
+*.aab
+*.idsig
+
+# Node tooling
+node_modules/
+
+# OS noise
+.DS_Store
+Thumbs.db

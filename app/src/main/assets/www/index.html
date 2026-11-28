@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1d1c19">
+  <meta name="color-scheme" content="dark">
+  <title>Gambit — шахматы офлайн</title>
+  <link rel="stylesheet" href="css/app.css?v=20261128">
+</head>
+<body>
+  <div id="app">
+    <header class="topbar" id="topbar">
+      <div class="topbar-left">
+        <button class="profile-chip" id="profileBtn" aria-label="Профиль"><span id="topAvatar"></span></button>
+        <button class="streak-pill" id="streakPill" aria-label="Серия дней активности">
+          <span class="streak-flame" id="streakIcon"></span><span id="streakCount">0</span>
+        </button>
+      </div>
+      <div class="topbar-brand" aria-hidden="true">GAMBIT</div>
+    </header>
+
+    <main id="view" class="view" tabindex="-1"></main>
+
+    <nav class="tabbar" id="tabbar" aria-label="Основная навигация"></nav>
+  </div>
+
+  <div id="screens"></div>
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root"></div>
+
+  <div id="splash" class="splash">
+    <div class="splash-inner">
+      <div class="splash-logo" id="splashLogo"></div>
+      <div class="splash-word">GAMBIT</div>
+      <div class="splash-sub">ШАХМАТЫ ОФЛАЙН</div>
+      <div class="splash-loader"><i></i></div>
+    </div>
+  </div>
+
+  <script src="js/engine.js?v=20261128"></script>
+  <script src="js/analysis-arrows.js?v=20261128"></script>
+  <script src="js/ui.js?v=20261128"></script>
+  <script src="js/lessons-data.js?v=20261128"></script>
+  <script src="js/data.js?v=20261128"></script>
+  <script src="js/sound.js?v=20261128"></script>
+  <script src="js/board.js?v=20261128"></script>
+  <script src="js/app.js?v=20261128"></script>
+  <script src="js/features.js?v=20261128"></script>
+  <script src="js/review-core.js?v=20261128"></script>
+  <script src="js/review.js?v=20261128"></script>
+</body>
+</html>
