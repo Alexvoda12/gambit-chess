@@ -1615,7 +1615,9 @@ img.piece-svg { display: block; object-fit: contain; user-select: none; -webkit-
   }
   .analysis-screen .analysis-main > .game-board-wrap {
     width: 100%;
-    padding: 0;
+    /* Keep the left gutter: the eval bar lives at left:4px/width:5px and must
+       stay outside the board, otherwise it covers the a-file rank labels. */
+    padding: 0 0 0 10px;
   }
   .analysis-screen .analysis-side > .analysis-moves {
     flex: 0 0 auto;
