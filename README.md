@@ -16,6 +16,10 @@
   <img src="https://img.shields.io/badge/play-offline-ff6b6b?style=flat-square" alt="Offline">
 </p>
 
+<p align="center">
+  <a href="https://gambit-chess-deepdev.netlify.app/"><b>▶ Play in the browser — gambit-chess-deepdev.netlify.app</b></a>
+</p>
+
 ---
 
 ## Screenshots
