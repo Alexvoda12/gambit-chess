@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.2.9-81b64c?style=flat-square" alt="Version 1.2.9">
-  <img src="https://img.shields.io/badge/versionCode-44-4aa8df?style=flat-square" alt="versionCode 44">
+  <img src="https://img.shields.io/badge/version-1.3.0-81b64c?style=flat-square" alt="Version 1.3.0">
+  <img src="https://img.shields.io/badge/versionCode-45-4aa8df?style=flat-square" alt="versionCode 45">
   <img src="https://img.shields.io/badge/Android-6.0%2B-3ddc84?style=flat-square" alt="Android 6.0+">
   <img src="https://img.shields.io/badge/play-offline-ff6b6b?style=flat-square" alt="Offline">
 </p>
@@ -56,6 +56,12 @@ board-left / panel-right.
   best-move arrows, an evaluation graph and key moments. Finished games are reviewed
   automatically when opened.
 - **Country picker**: 197 countries and territories with searchable names and flags.
+- **Board themes**: green, wood, blue, lavender, night, maple, plus a dark board
+  (`#131f24` / `#23353b`) and a light board (`#ffffff` / `#f2f4f5`).
+- **Piece themes**: *classic* (one universal outlined set) or *minimal* (adapts to the
+  board: outlined black pieces on the dark board, outlined white pieces on the light board,
+  and on the classic boards white pieces come from the night set while black pieces come
+  from the day set). Both board and piece themes live in More → Appearance, with a live board preview.
 - **Responsive UI**: phone, tablet and desktop. Rotation is supported everywhere.
 
 ---
@@ -201,7 +207,7 @@ gambit-chess/
 
 ## Version
 
-Current release: **1.2.9** (`versionCode 44`), package `com.gambit.chess`.
+Current release: **1.3.0** (`versionCode 45`), package `com.gambit.chess`.
 
 Prebuilt APK files are not committed to the repository. Build one with the
 commands above.

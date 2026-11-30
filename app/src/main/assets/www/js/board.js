@@ -257,7 +257,7 @@
           el.dataset.color = color;
           el.style.left = (vc * 12.5) + '%';
           el.style.top = (vr * 12.5) + '%';
-          el.innerHTML = U.pieceSVG(type, color);
+          el.innerHTML = U.pieceSVG(type, color, this.options.theme);
           frag.appendChild(el);
           piecePositions.push({ name, file, row, type, color, el });
         }
@@ -441,9 +441,9 @@
         if (!el) {
           el = document.createElement('div');
           el.className = 'board-piece';
-          el.innerHTML = U.pieceSVG(p.type, p.color);
+          el.innerHTML = U.pieceSVG(p.type, p.color, this.options.theme);
         } else if (el.dataset.type !== p.type || el.dataset.color !== p.color) {
-          el.innerHTML = U.pieceSVG(p.type, p.color);
+          el.innerHTML = U.pieceSVG(p.type, p.color, this.options.theme);
         }
         el.dataset.square = p.name;
         el.dataset.type = p.type;

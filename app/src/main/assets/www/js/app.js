@@ -3,7 +3,7 @@
   'use strict';
   const App = {
     KEY: 'gambit_state_v2',
-    version: '1.2.9',
+    version: '1.3.0',
     U: global.GambitUI,
     D: global.GambitData,
     C: global.ChessEngine,
@@ -45,7 +45,7 @@
       version: 2,
       savedAt: 0,
       profile: { name: 'Игрок', avatar: 0, country: 'RU', joined: now },
-      settings: { sound: true, haptics: true, coords: true, showLegal: true, autoFlipLocal: true, analysisBestArrows: true, analysisThreatArrows: true, theme: 'green', animate: true, confetti: true, reviewPreset: 'balanced' },
+      settings: { sound: true, haptics: true, coords: true, showLegal: true, autoFlipLocal: true, analysisBestArrows: true, analysisThreatArrows: true, theme: 'green', pieceSet: 'minimal', animate: true, confetti: true, reviewPreset: 'balanced' },
       stats: {
         rating: 1200, games: 0, wins: 0, draws: 0, losses: 0, history: [],
         ratingSnapshot: { rating: 1200, games: 0, wins: 0, draws: 0, losses: 0, history: [], updatedAt: now },
@@ -1548,7 +1548,7 @@
 
       <div class="menu-list">
         <button class="menu-row" data-act="open-settings"><span class="mr-ico">${App.icon('gear', 17)}</span><span class="mr-t">Настройки</span><span class="mr-v">${App.D.TIME_CONTROLS.find(t => t.id === s.prefs.timeControl) ? '' : ''}${s.settings.sound ? 'звук вкл.' : 'звук выкл.'}</span>${App.icon('chevron', 16, 'chev')}</button>
-        <button class="menu-row" data-act="open-appearance"><span class="mr-ico">${App.icon('palette', 17)}</span><span class="mr-t">Оформление доски</span><span class="mr-v">${({green:'Зелёная',brown:'Дерево',blue:'Синяя',purple:'Лаванда',night:'Ночь',wood:'Клён'})[s.settings.theme] || 'Зелёная'}</span>${App.icon('chevron', 16, 'chev')}</button>
+        <button class="menu-row" data-act="open-appearance"><span class="mr-ico">${App.icon('palette', 17)}</span><span class="mr-t">Оформление</span><span class="mr-v">${(App.themes().find((t) => t.id === s.settings.theme) || { name: 'Зелёная' }).name}</span>${App.icon('chevron', 16, 'chev')}</button>
         <button class="menu-row" data-act="export-pgn"><span class="mr-ico">${App.icon('share', 17)}</span><span class="mr-t">Поделиться последней партией</span><span class="mr-v">PGN</span>${App.icon('chevron', 16, 'chev')}</button>
         <button class="menu-row" data-act="save-last-pgn"><span class="mr-ico">${App.icon('download', 17)}</span><span class="mr-t">Сохранить последнюю партию</span><span class="mr-v">PGN</span>${App.icon('chevron', 16, 'chev')}</button>
         <button class="menu-row" data-act="open-about"><span class="mr-ico">${App.icon('info', 17)}</span><span class="mr-t">Об игре</span><span class="mr-v">${App.version}</span>${App.icon('chevron', 16, 'chev')}</button>
@@ -2164,8 +2164,6 @@
           ${toggleRow('analysisThreatArrows', 'Стрелки угроз (красные)', 'target')}
         </div>
         <p class="tiny muted" style="margin:7px 2px 0;line-height:1.45">Стрелки пересчитываются для каждой позиции при разборе партии.</p>
-        <div class="mini-label" style="margin-top:14px">Тема доски</div>
-        <div class="theme-row">${App.themes().map((t) => `<button class="theme-swatch ${s.settings.theme === t.id ? 'selected' : ''}" data-act="set-theme" data-theme="${t.id}"><span class="ts-board">${t.colors.map(c => `<i style="background:${c}"></i>`).join('')}</span>${t.name}</button>`).join('')}</div>
         <button class="btn btn-danger btn-sm" data-act="reset-progress" style="margin:6px 0 12px">Сбросить весь прогресс</button>
         <p class="tiny muted" style="text-align:center;padding-bottom:10px">Настройки сохраняются автоматически</p>`
     });
@@ -2178,16 +2176,62 @@
       { id: 'blue', name: 'Синяя', colors: ['#dde4e8', '#8ca2ad', '#8ca2ad', '#dde4e8'] },
       { id: 'purple', name: 'Лаванда', colors: ['#e9e2f2', '#8e76a8', '#8e76a8', '#e9e2f2'] },
       { id: 'night', name: 'Ночь', colors: ['#c9d0d2', '#5f707a', '#5f707a', '#c9d0d2'] },
-      { id: 'wood', name: 'Клён', colors: ['#e7cfa8', '#a87546', '#a87546', '#e7cfa8'] }
+      { id: 'wood', name: 'Клён', colors: ['#e7cfa8', '#a87546', '#a87546', '#e7cfa8'] },
+      { id: 'obsidian', name: 'Тёмная', colors: ['#23353b', '#131f24', '#131f24', '#23353b'] },
+      { id: 'paper', name: 'Светлая', colors: ['#ffffff', '#f2f4f5', '#f2f4f5', '#ffffff'] }
     ];
+  };
+
+  App.pieceSets = function () {
+    return [
+      { id: 'classic', name: 'Классические' },
+      { id: 'minimal', name: 'Минималистичные' }
+    ];
+  };
+
+  // Which artwork each colour uses for a piece set, following the same rule as
+  // GambitUI.pieceSVG: the classic set is universal; the minimal set adapts to
+  // the board theme (both colours from one set on the dark/light boards, a mix
+  // of night-white and day-black everywhere else).
+  App.pieceSetPreview = function (id, theme) {
+    const th = theme || App.state.settings.theme;
+    if (id === 'classic') return ['classic', 'classic'];
+    if (th === 'obsidian') return ['night', 'night'];
+    if (th === 'paper') return ['day', 'day'];
+    return ['night', 'day'];
+  };
+
+  // Live preview: the selected board with the selected piece set.
+  App.boardPreviewHTML = function () {
+    const st = App.state.settings;
+    const rows = ['rnbqkbnr', 'pppppppp', '........', '........', '........', '........', 'PPPPPPPP', 'RNBQKBNR'];
+    let cells = '';
+    for (let r = 0; r < 8; r++) {
+      for (let f = 0; f < 8; f++) {
+        const ch = rows[r][f];
+        const light = (r + f) % 2 === 0;
+        const piece = ch === '.' ? '' : App.U.pieceSVG(ch.toLowerCase(), ch === ch.toUpperCase() ? 'w' : 'b', st.theme, st.pieceSet);
+        cells += `<div class="sq ${light ? 'light' : 'dark'}">${piece}</div>`;
+      }
+    }
+    return `<div class="board pv-board" data-theme="${st.theme}"><div class="board-squares">${cells}</div></div>`;
   };
 
   App.openAppearance = function () {
     const s = App.state;
+    const boardOptions = App.themes().map((t) => `<button class="theme-swatch ${s.settings.theme === t.id ? 'selected' : ''}" data-act="set-theme" data-theme="${t.id}"><span class="ts-board">${t.colors.map(c => `<i style="background:${c}"></i>`).join('')}</span>${t.name}</button>`).join('');
+    const pieceOptions = App.pieceSets().map((p) => {
+      const [w, b] = App.pieceSetPreview(p.id);
+      return `<button class="piece-tile ${s.settings.pieceSet === p.id ? 'selected' : ''}" data-act="set-piece-set" data-piece-set="${p.id}"><span class="ps-prev"><img src="img/pieces/${w}/wn.png" alt="" aria-hidden="true" draggable="false"><img src="img/pieces/${b}/bn.png" alt="" aria-hidden="true" draggable="false"></span><span>${p.name}</span></button>`;
+    }).join('');
     App.showSheet({
       title: 'Оформление',
-      body: `<p class="muted tiny" style="margin-bottom:12px">Выберите тему доски. Изменения сразу видны в новых партиях.</p>
-      <div class="theme-list">${App.themes().map((t) => `<button class="theme-option ${s.settings.theme === t.id ? 'selected' : ''}" data-act="set-theme" data-theme="${t.id}"><span class="ts-board big">${t.colors.map(c => `<i style="background:${c}"></i>`).join('')}</span><span>${t.name}</span>${s.settings.theme === t.id ? App.icon('check', 16) : ''}</button>`).join('')}</div>`
+      body: `<div id="appearancePreview">${App.boardPreviewHTML()}</div>
+      <div class="mini-label">Тема доски</div>
+      <div class="theme-grid">${boardOptions}</div>
+      <div class="mini-label" style="margin-top:14px">Тема фигур</div>
+      <div class="piece-grid">${pieceOptions}</div>
+      <p class="tiny muted" style="margin-top:12px;line-height:1.45">Классические фигуры одинаковы на любой доске. Минималистичные подстраиваются под доску: на тёмной играют светлым набором, на светлой — дневным, на остальных белые берутся из ночного набора, а чёрные — из дневного.</p>`
     });
   };
 
@@ -2394,10 +2438,32 @@
         s.settings.theme = el.dataset.theme;
         App.save();
         App.haptic(8);
-        $$('.theme-swatch').forEach((x) => x.classList.toggle('selected', x.dataset.theme === s.settings.theme));
-        $$('.theme-option').forEach((x) => x.classList.toggle('selected', x.dataset.theme === s.settings.theme));
+        $$('.theme-swatch[data-theme]').forEach((x) => x.classList.toggle('selected', x.dataset.theme === s.settings.theme));
+        $$('.theme-option[data-theme]').forEach((x) => x.classList.toggle('selected', x.dataset.theme === s.settings.theme));
+        // The minimal piece set depends on the board, so refresh its previews.
+        $$('.ps-prev').forEach((box) => {
+          const btn = box.closest('[data-piece-set]');
+          if (!btn) return;
+          const [w, b] = App.pieceSetPreview(btn.dataset.pieceSet);
+          const imgs = box.querySelectorAll('img');
+          if (imgs[0]) imgs[0].src = `img/pieces/${w}/wn.png`;
+          if (imgs[1]) imgs[1].src = `img/pieces/${b}/bn.png`;
+        });
+        const pvA = document.getElementById('appearancePreview');
+        if (pvA) pvA.innerHTML = App.boardPreviewHTML();
         if (App.refreshOpenBoards) App.refreshOpenBoards();
         App.toast('Тема: ' + (App.themes().find((t) => t.id === s.settings.theme) || {}).name);
+        break;
+      case 'set-piece-set':
+        s.settings.pieceSet = el.dataset.pieceSet === 'classic' ? 'classic' : 'minimal';
+        App.save();
+        App.haptic(8);
+        $$('.theme-swatch[data-piece-set], .piece-tile[data-piece-set]').forEach((x) => x.classList.toggle('selected', x.dataset.pieceSet === s.settings.pieceSet));
+        $$('.theme-option[data-piece-set]').forEach((x) => x.classList.toggle('selected', x.dataset.pieceSet === s.settings.pieceSet));
+        const pvB = document.getElementById('appearancePreview');
+        if (pvB) pvB.innerHTML = App.boardPreviewHTML();
+        if (App.refreshOpenBoards) App.refreshOpenBoards();
+        App.toast('Фигуры: ' + (App.pieceSets().find((p) => p.id === s.settings.pieceSet) || {}).name);
         break;
       case 'reset-progress':
         App.closeTopLayer();

@@ -74,10 +74,31 @@
     `
   };
 
-  function pieceSVG(type, color) {
+  // Piece art depends on the piece theme (settings.pieceSet) and, for the
+  // minimal set, on the board theme:
+  //   classic — one universal set with an outline on both colours;
+  //   minimal — two sets: night/ (outlined black pieces, built for dark boards)
+  //             and day/ (outlined white pieces, built for light boards).
+  // Dark and light boards use one set for both colours; every other board mixes
+  // them (white from night, black from day) so neither colour carries a heavy
+  // outline on a mid-tone board.
+  function pieceSVG(type, color, theme, pieceSet) {
     const t = 'pnbrqk'.includes((type || 'p').toLowerCase()) ? (type || 'p').toLowerCase() : 'p';
     const c = color === 'b' ? 'b' : 'w';
-    return `<img class="piece-svg pc-${c}" src="img/pieces/${c}${t}.png" alt="" aria-hidden="true" draggable="false">`;
+    let th = theme;
+    let ps = pieceSet;
+    if (!th || !ps) {
+      try {
+        const st = global.App && global.App.state && global.App.state.settings;
+        if (st) { if (!th) th = st.theme; if (!ps) ps = st.pieceSet; }
+      } catch (e) { /* before app boot */ }
+    }
+    let set;
+    if (ps === 'classic') set = 'classic';
+    else if (th === 'obsidian') set = 'night';
+    else if (th === 'paper') set = 'day';
+    else set = c === 'w' ? 'night' : 'day';
+    return `<img class="piece-svg pc-${c}" src="img/pieces/${set}/${c}${t}.png" alt="" aria-hidden="true" draggable="false">`;
   }
 
   function avatarSVG(cfg) {
