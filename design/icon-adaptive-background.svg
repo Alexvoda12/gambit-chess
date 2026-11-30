@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1536" height="1536" viewBox="0 0 1536 1536">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.22" y2="1">
+      <stop offset="0" stop-color="#2b434e"/>
+      <stop offset="0.55" stop-color="#16262e"/>
+      <stop offset="1" stop-color="#080f13"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#8fd8f2" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#8fd8f2" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.07"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.22"/>
+    </linearGradient>
+    <linearGradient id="piece" x1="0" y1="0" x2="0.15" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.62" stop-color="#f4f9fb"/>
+      <stop offset="1" stop-color="#d5e3ea"/>
+    </linearGradient>
+    <filter id="blur30" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="30"/></filter>
+    <filter id="blur18" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="18"/></filter>
+  </defs>
+  <rect width="1536" height="1536" fill="url(#bg)"/>
+  <g transform="translate(256,256)">
+    
+    <ellipse cx="512" cy="400" rx="470" ry="415" fill="url(#glow)"/>
+    <ellipse cx="512" cy="985.0" rx="315" ry="38" fill="#000000" opacity="0.28" filter="url(#blur30)"/>
+    <polygon points="32,723 512,911 512,955 32,767" fill="#122029"/>
+    <polygon points="992,723 512,911 512,955 992,767" fill="#0a151a"/>
+    <polygon points="512.0,535.0 632.0,582.0 512.0,629.0 392.0,582.0" fill="#35525f"/>
+    <polygon points="392.0,582.0 512.0,629.0 392.0,676.0 272.0,629.0" fill="#1b2d35"/>
+    <polygon points="272.0,629.0 392.0,676.0 272.0,723.0 152.0,676.0" fill="#35525f"/>
+    <polygon points="152.0,676.0 272.0,723.0 152.0,770.0 32.0,723.0" fill="#1b2d35"/>
+    <polygon points="632.0,582.0 752.0,629.0 632.0,676.0 512.0,629.0" fill="#1b2d35"/>
+    <polygon points="512.0,629.0 632.0,676.0 512.0,723.0 392.0,676.0" fill="#35525f"/>
+    <polygon points="392.0,676.0 512.0,723.0 392.0,770.0 272.0,723.0" fill="#1b2d35"/>
+    <polygon points="272.0,723.0 392.0,770.0 272.0,817.0 152.0,770.0" fill="#7fbf55"/>
+    <polygon points="752.0,629.0 872.0,676.0 752.0,723.0 632.0,676.0" fill="#35525f"/>
+    <polygon points="632.0,676.0 752.0,723.0 632.0,770.0 512.0,723.0" fill="#1b2d35"/>
+    <polygon points="512.0,723.0 632.0,770.0 512.0,817.0 392.0,770.0" fill="#35525f"/>
+    <polygon points="392.0,770.0 512.0,817.0 392.0,864.0 272.0,817.0" fill="#1b2d35"/>
+    <polygon points="872.0,676.0 992.0,723.0 872.0,770.0 752.0,723.0" fill="#1b2d35"/>
+    <polygon points="752.0,723.0 872.0,770.0 752.0,817.0 632.0,770.0" fill="#35525f"/>
+    <polygon points="632.0,770.0 752.0,817.0 632.0,864.0 512.0,817.0" fill="#1b2d35"/>
+    <polygon points="512.0,817.0 632.0,864.0 512.0,911.0 392.0,864.0" fill="#35525f"/>
+    <polygon points="32,723 512,535 992,723 512,911" fill="url(#sheen)"/>
+    <ellipse cx="512" cy="804" rx="195" ry="38" fill="#000000" opacity="0.5" filter="url(#blur18)"/>
+  </g>
+</svg>

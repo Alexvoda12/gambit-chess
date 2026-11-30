@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.3.5-81b64c?style=flat-square" alt="Version 1.3.5">
-  <img src="https://img.shields.io/badge/versionCode-50-4aa8df?style=flat-square" alt="versionCode 50">
+  <img src="https://img.shields.io/badge/version-1.3.6-81b64c?style=flat-square" alt="Version 1.3.6">
+  <img src="https://img.shields.io/badge/versionCode-51-4aa8df?style=flat-square" alt="versionCode 51">
   <img src="https://img.shields.io/badge/Android-6.0%2B-3ddc84?style=flat-square" alt="Android 6.0+">
   <img src="https://img.shields.io/badge/play-offline-ff6b6b?style=flat-square" alt="Offline">
 </p>
@@ -211,7 +211,7 @@ gambit-chess/
 │       └── *.json               # puzzles, lessons, review templates
 ├── docs/screenshots/            # screenshots used in this README
 ├── tools/                       # Node test harness and helpers
-├── design/                      # icon and design assets
+├── design/                      # icon sources (SVG) and design assets
 ├── gradlew / gradle/wrapper/    # Gradle wrapper
 └── build.gradle / settings.gradle
 ```
@@ -229,7 +229,15 @@ gambit-chess/
 
 ## Version
 
-Current release: **1.3.5** (`versionCode 50`), package `com.gambit.chess`.
+Current release: **1.3.6** (`versionCode 51`), package `com.gambit.chess`.
+
+<p align="left">
+  <img src="docs/screenshots/icon.png" alt="Gambit app icon" width="88">
+</p>
+
+The launcher icon is drawn as vector art in `design/` (see `design/icon.svg` and the
+adaptive/monochrome layers next to it) and rasterised into Android resources and web
+favicons with `python3 tools/make-icon.py` (requires `resvg`).
 
 Prebuilt APK files are not committed to the repository. Build one with the
 commands above.
