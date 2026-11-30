@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.3.4-81b64c?style=flat-square" alt="Version 1.3.4">
-  <img src="https://img.shields.io/badge/versionCode-49-4aa8df?style=flat-square" alt="versionCode 49">
+  <img src="https://img.shields.io/badge/version-1.3.5-81b64c?style=flat-square" alt="Version 1.3.5">
+  <img src="https://img.shields.io/badge/versionCode-50-4aa8df?style=flat-square" alt="versionCode 50">
   <img src="https://img.shields.io/badge/Android-6.0%2B-3ddc84?style=flat-square" alt="Android 6.0+">
   <img src="https://img.shields.io/badge/play-offline-ff6b6b?style=flat-square" alt="Offline">
 </p>
@@ -229,7 +229,7 @@ gambit-chess/
 
 ## Version
 
-Current release: **1.3.4** (`versionCode 49`), package `com.gambit.chess`.
+Current release: **1.3.5** (`versionCode 50`), package `com.gambit.chess`.
 
 Prebuilt APK files are not committed to the repository. Build one with the
 commands above.
