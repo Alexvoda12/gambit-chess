@@ -19,6 +19,7 @@ import android.os.Vibrator;
 import android.provider.MediaStore;
 import android.util.Log;
 import android.view.View;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -459,6 +460,43 @@ public class MainActivity extends Activity {
                     }
                 } catch (Exception e) {
                     Log.w(TAG, "vibration failed", e);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void setSystemBars(final String background, final boolean darkIcons) {
+            runOnUiThread(() -> {
+                try {
+                    int color = Color.parseColor(background);
+                    getWindow().setStatusBarColor(color);
+                    getWindow().setNavigationBarColor(color);
+                    int lightMask = 0;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        lightMask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                                | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                        WindowInsetsController controller = getWindow().getInsetsController();
+                        if (controller != null) {
+                            controller.setSystemBarsAppearance(darkIcons ? lightMask : 0, lightMask);
+                        }
+                    } else {
+                        View decor = getWindow().getDecorView();
+                        int flags = decor.getSystemUiVisibility();
+                        if (darkIcons) {
+                            flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                            }
+                        } else {
+                            flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                            }
+                        }
+                        decor.setSystemUiVisibility(flags);
+                    }
+                } catch (IllegalArgumentException e) {
+                    Log.w(TAG, "bad system bar colour", e);
                 }
             });
         }

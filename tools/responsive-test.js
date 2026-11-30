@@ -40,7 +40,7 @@ check('desktop rail sits at the window edge', /@media \(min-width: 760px\) and \
 check('desktop screens fill the space right of the rail', /\.screen\s*\{[^}]*left:\s*84px[^}]*right:\s*0[^}]*max-width:\s*none/.test(css));
 check('desktop screen content is capped and centered', /\.screen > \.screen-body\s*\{[^}]*max-width:\s*1240px[^}]*margin-left:\s*auto/.test(css));
 check('desktop content stays centered on ultra-wide screens', /\.view\s*\{[^}]*max-width:\s*1360px[^}]*margin:\s*0 auto/.test(css));
-check('page background matches the app edge', /body\s*\{[^}]*background:\s*#201f1c/.test(css));
+check('page background matches the app edge', /--bg-outer:\s*#201f1c/.test(css) && /body\s*\{[^}]*background:\s*var\(--bg-outer\)/.test(css));
 check('home dashboard has two columns', /\.home-page\s*\{[^}]*grid-template-columns:\s*minmax\(300px, 360px\) minmax\(0, 1fr\)/.test(css));
 check('home opponents wrap into a grid', /\.home-opponents \.bot-scroller\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fill/.test(css));
 check('mobile home keeps one ordered column', /\.home-page \{ display: flex; flex-direction: column; \}/.test(css) && /\.home-page > \.home-col-left \{ display: contents; \}/.test(css));

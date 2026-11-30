@@ -6,7 +6,16 @@
   <meta name="theme-color" content="#1d1c19">
   <meta name="color-scheme" content="dark">
   <title>Gambit — шахматы офлайн</title>
-  <link rel="stylesheet" href="css/app.css?v=20261130">
+  <script>
+    // Apply the saved interface palette before the first paint, so switching to
+    // the light theme never flashes the warm default on start-up.
+    try {
+      var savedState = JSON.parse(localStorage.getItem('gambit_state_v2') || '{}');
+      var savedTheme = savedState && savedState.settings && savedState.settings.appTheme;
+      if (savedTheme) document.documentElement.setAttribute('data-app-theme', savedTheme);
+    } catch (e) { /* first run */ }
+  </script>
+  <link rel="stylesheet" href="css/app.css?v=20261130b">
 </head>
 <body>
   <div id="app">
@@ -38,16 +47,16 @@
     </div>
   </div>
 
-  <script src="js/engine.js?v=20261130"></script>
-  <script src="js/analysis-arrows.js?v=20261130"></script>
-  <script src="js/ui.js?v=20261130"></script>
-  <script src="js/lessons-data.js?v=20261130"></script>
-  <script src="js/data.js?v=20261130"></script>
-  <script src="js/sound.js?v=20261130"></script>
-  <script src="js/board.js?v=20261130"></script>
-  <script src="js/app.js?v=20261130"></script>
-  <script src="js/features.js?v=20261130"></script>
-  <script src="js/review-core.js?v=20261130"></script>
-  <script src="js/review.js?v=20261130"></script>
+  <script src="js/engine.js?v=20261130b"></script>
+  <script src="js/analysis-arrows.js?v=20261130b"></script>
+  <script src="js/ui.js?v=20261130b"></script>
+  <script src="js/lessons-data.js?v=20261130b"></script>
+  <script src="js/data.js?v=20261130b"></script>
+  <script src="js/sound.js?v=20261130b"></script>
+  <script src="js/board.js?v=20261130b"></script>
+  <script src="js/app.js?v=20261130b"></script>
+  <script src="js/features.js?v=20261130b"></script>
+  <script src="js/review-core.js?v=20261130b"></script>
+  <script src="js/review.js?v=20261130b"></script>
 </body>
 </html>

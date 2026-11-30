@@ -3,7 +3,7 @@
   'use strict';
   const App = {
     KEY: 'gambit_state_v2',
-    version: '1.3.0',
+    version: '1.3.1',
     U: global.GambitUI,
     D: global.GambitData,
     C: global.ChessEngine,
@@ -45,7 +45,7 @@
       version: 2,
       savedAt: 0,
       profile: { name: 'Игрок', avatar: 0, country: 'RU', joined: now },
-      settings: { sound: true, haptics: true, coords: true, showLegal: true, autoFlipLocal: true, analysisBestArrows: true, analysisThreatArrows: true, theme: 'green', pieceSet: 'minimal', animate: true, confetti: true, reviewPreset: 'balanced' },
+      settings: { sound: true, haptics: true, coords: true, showLegal: true, autoFlipLocal: true, analysisBestArrows: true, analysisThreatArrows: true, theme: 'green', pieceSet: 'minimal', appTheme: 'warm', animate: true, confetti: true, reviewPreset: 'balanced' },
       stats: {
         rating: 1200, games: 0, wins: 0, draws: 0, losses: 0, history: [],
         ratingSnapshot: { rating: 1200, games: 0, wins: 0, draws: 0, losses: 0, history: [], updatedAt: now },
@@ -2189,6 +2189,30 @@
     ];
   };
 
+  // Interface palettes. "warm" is the original look, "light" and "dark" are the
+  // white and blue-black themes.
+  App.appThemes = function () {
+    return [
+      { id: 'warm', name: 'Тёплая', bg: '#242320', ink: '#f4f3ee', muted: '#a8a49a', accent: '#96cd5b' },
+      { id: 'light', name: 'Светлая', bg: '#ffffff', ink: '#0f1b20', muted: '#55656c', accent: '#6aa63a' },
+      { id: 'dark', name: 'Тёмная', bg: '#131f24', ink: '#eef5f7', muted: '#a3b6bd', accent: '#96cd5b' }
+    ];
+  };
+
+  App.applyAppTheme = function () {
+    const id = (App.state && App.state.settings && App.state.settings.appTheme) || 'warm';
+    const meta = App.appThemes().find((t) => t.id === id) || App.appThemes()[0];
+    document.documentElement.dataset.appTheme = meta.id;
+    const tag = document.querySelector('meta[name="theme-color"]');
+    if (tag) tag.setAttribute('content', meta.bg);
+    // In the Android app keep the status and navigation bars in step with the
+    // chosen palette; the light theme needs dark system icons.
+    const bridge = global.GambitNative;
+    if (bridge && typeof bridge.setSystemBars === 'function') {
+      try { bridge.setSystemBars(meta.bg, meta.id === 'light'); } catch (e) { /* older shells */ }
+    }
+  };
+
   // Which artwork each colour uses for a piece set, following the same rule as
   // GambitUI.pieceSVG: the classic set is universal; the minimal set adapts to
   // the board theme (both colours from one set on the dark/light boards, a mix
@@ -2224,10 +2248,13 @@
       const [w, b] = App.pieceSetPreview(p.id);
       return `<button class="piece-tile ${s.settings.pieceSet === p.id ? 'selected' : ''}" data-act="set-piece-set" data-piece-set="${p.id}"><span class="ps-prev"><img src="img/pieces/${w}/wn.png" alt="" aria-hidden="true" draggable="false"><img src="img/pieces/${b}/bn.png" alt="" aria-hidden="true" draggable="false"></span><span>${p.name}</span></button>`;
     }).join('');
+    const appOptions = App.appThemes().map((t) => `<button class="app-theme ${s.settings.appTheme === t.id ? 'selected' : ''}" data-act="set-app-theme" data-app-theme="${t.id}"><span class="at-prev" style="background:${t.bg}"><i style="background:${t.ink}"></i><i class="t" style="background:${t.muted}"></i><i class="a" style="background:${t.accent}"></i></span>${t.name}</button>`).join('');
     App.showSheet({
       title: 'Оформление',
-      body: `<div id="appearancePreview">${App.boardPreviewHTML()}</div>
-      <div class="mini-label">Тема доски</div>
+      body: `<div class="mini-label">Тема приложения</div>
+      <div class="app-theme-grid">${appOptions}</div>
+      <div class="mini-label" style="margin-top:14px">Тема доски</div>
+      <div id="appearancePreview">${App.boardPreviewHTML()}</div>
       <div class="theme-grid">${boardOptions}</div>
       <div class="mini-label" style="margin-top:14px">Тема фигур</div>
       <div class="piece-grid">${pieceOptions}</div>
@@ -2454,6 +2481,14 @@
         if (App.refreshOpenBoards) App.refreshOpenBoards();
         App.toast('Тема: ' + (App.themes().find((t) => t.id === s.settings.theme) || {}).name);
         break;
+      case 'set-app-theme':
+        s.settings.appTheme = el.dataset.appTheme;
+        App.applyAppTheme();
+        App.save();
+        App.haptic(8);
+        $$('.app-theme[data-app-theme]').forEach((x) => x.classList.toggle('selected', x.dataset.appTheme === s.settings.appTheme));
+        App.toast('Тема приложения: ' + (App.appThemes().find((t) => t.id === s.settings.appTheme) || {}).name);
+        break;
       case 'set-piece-set':
         s.settings.pieceSet = el.dataset.pieceSet === 'classic' ? 'classic' : 'minimal';
         App.save();
@@ -2495,6 +2530,7 @@
     if (App.ui.booted) return;
     App.ui.booted = true;
     App.state = App.loadState();
+    App.applyAppTheme();
     App._dayKey = App.todayKey();
     App._dayDirty = false;
     App.sound.enabled = App.state.settings.sound;

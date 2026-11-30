@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.3.0-81b64c?style=flat-square" alt="Version 1.3.0">
-  <img src="https://img.shields.io/badge/versionCode-45-4aa8df?style=flat-square" alt="versionCode 45">
+  <img src="https://img.shields.io/badge/version-1.3.1-81b64c?style=flat-square" alt="Version 1.3.1">
+  <img src="https://img.shields.io/badge/versionCode-46-4aa8df?style=flat-square" alt="versionCode 46">
   <img src="https://img.shields.io/badge/Android-6.0%2B-3ddc84?style=flat-square" alt="Android 6.0+">
   <img src="https://img.shields.io/badge/play-offline-ff6b6b?style=flat-square" alt="Offline">
 </p>
@@ -38,6 +38,18 @@
   </tr>
 </table>
 
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/theme-light.png" alt="Light interface theme"></td>
+    <td width="50%"><img src="docs/screenshots/theme-dark.png" alt="Dark interface theme"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/screenshots/appearance.png" alt="Appearance: interface, board and piece themes" width="52%"></td>
+  </tr>
+</table>
+
+<p align="center"><sub>Appearance offers three interface palettes (warm, light, dark) next to the board and piece themes.</sub></p>
+
 Desktop uses a chess.com-style layout: a left navigation rail, wide multi-column content,
 player strips above and below the board, and a move panel on the right.
 Phone portrait keeps the compact single-column layout; landscape switches to
@@ -62,6 +74,10 @@ board-left / panel-right.
   board: outlined black pieces on the dark board, outlined white pieces on the light board,
   and on the classic boards white pieces come from the night set while black pieces come
   from the day set). Both board and piece themes live in More → Appearance, with a live board preview.
+- **Interface themes**: *warm* (the original look), *light* (white `#ffffff` surfaces,
+  deeper green accents, dark system icons on Android) and *dark* (blue-black `#131f24`
+  that matches the dark board). Every screen, sheet and modal uses the same palette, and
+  the choice is remembered between launches.
 - **Responsive UI**: phone, tablet and desktop. Rotation is supported everywhere.
 
 ---
@@ -207,7 +223,7 @@ gambit-chess/
 
 ## Version
 
-Current release: **1.3.0** (`versionCode 45`), package `com.gambit.chess`.
+Current release: **1.3.1** (`versionCode 46`), package `com.gambit.chess`.
 
 Prebuilt APK files are not committed to the repository. Build one with the
 commands above.
