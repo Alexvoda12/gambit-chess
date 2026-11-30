@@ -1468,7 +1468,7 @@
 
     applyHint(from, to) {
       this.hint = { from, to };
-      this.arrows = [{ from, to, color: App.hintColor() }];
+      this.arrows = [{ from, to, color: App.arrowColor('hint') }];
       this.renderStatus();
       this.refreshBoard(false);
       this.toast('Лучший ход подсвечен');
@@ -2463,7 +2463,7 @@
       if (!allowEngine || !positions[ply]) return;
       const res = new C.Engine().findBestMove(positions[ply].fen, 2600, { time: 260 });
       if (res && res.move) {
-        bestArrow = { from: sqName(res.move.from), to: sqName(res.move.to), color: '#81b64c' };
+        bestArrow = { from: sqName(res.move.from), to: sqName(res.move.to), color: App.arrowColor('best') };
         bestArrowPly = ply;
       }
     }
@@ -2868,7 +2868,7 @@
         lastMove: this.lastMove || null,
         check: checkSq,
         hint: this.hint || null,
-        arrows: this.hint ? [{ from: this.hint.from, to: this.hint.to, color: App.hintColor() }] : [],
+        arrows: this.hint ? [{ from: this.hint.from, to: this.hint.to, color: App.arrowColor('hint') }] : [],
         animate: !!animate,
         preservePieces: !!animate,
         onSelect: (sq) => {
@@ -3342,7 +3342,7 @@
         || (step.type === 'line' && !this.stepDone && !this.lineBusy)
         || (step.type === 'square' && !this.squareDone);
       const arrows = (step.arrows || []).slice();
-      if (this.hint) arrows.push({ from: this.hint.from, to: this.hint.to, color: App.hintColor() });
+      if (this.hint) arrows.push({ from: this.hint.from, to: this.hint.to, color: App.arrowColor('hint') });
       this.board.render({
         orientation: this.orientation,
         theme: App.state.settings.theme,

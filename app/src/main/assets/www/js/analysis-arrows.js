@@ -8,6 +8,12 @@
   const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
   const BEST_COLOR = '#81b64c';
   const THREAT_COLOR = '#e85a51';
+
+  // Arrow colours follow the board theme (see App.arrowColor).
+  function arrowColor(kind, fallback) {
+    const app = global.App;
+    return (app && typeof app.arrowColor === 'function') ? app.arrowColor(kind) : fallback;
+  }
   const MAX_THREATS = 4;
 
   function opposite(color) {
@@ -52,7 +58,7 @@
       const gain = victimValue - attackerValue;
       if (defended && gain <= 0) continue;
       const score = victimValue * 10 - attackerValue + (defended ? 0 : 8);
-      const entry = { from: attacker.square, to: victim.square, color: THREAT_COLOR, score };
+      const entry = { from: attacker.square, to: victim.square, color: arrowColor('threat', THREAT_COLOR), score };
       const previous = byVictim.get(victim.square);
       if (!previous || score > previous.score) byVictim.set(victim.square, entry);
     }
@@ -66,7 +72,7 @@
   function bestFromReview(review, ply) {
     const pos = review && review.positions && review.positions[ply];
     if (!pos || !pos.bestMove) return null;
-    return { from: pos.bestMove.slice(0, 2), to: pos.bestMove.slice(2, 4), color: BEST_COLOR };
+    return { from: pos.bestMove.slice(0, 2), to: pos.bestMove.slice(2, 4), color: arrowColor('best', BEST_COLOR) };
   }
 
   // A green best-move arrow and a red threat arrow can point along the same

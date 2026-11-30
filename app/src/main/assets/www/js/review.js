@@ -376,7 +376,8 @@
       evalAt(ply) { return this.review && this.review.positions[ply]; },
       bestMoveAt(ply) {
         const p = this.evalAt(ply); if (!p || !p.bestMove) return null;
-        return { from: p.bestMove.slice(0, 2), to: p.bestMove.slice(2, 4), color: '#81b64c' };
+        const bestArrowColor = global.App && global.App.arrowColor ? global.App.arrowColor('best') : '#81b64c';
+        return { from: p.bestMove.slice(0, 2), to: p.bestMove.slice(2, 4), color: bestArrowColor };
       },
       moveAt(ply) { return this.review && ply > 0 ? this.review.moves[ply - 1] || null : null; },
       commentAt(ply) { return this.review && ply > 0 && this.review.moves[ply - 1] ? this.review.moves[ply - 1].comment : ''; },

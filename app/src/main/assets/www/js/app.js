@@ -3,7 +3,7 @@
   'use strict';
   const App = {
     KEY: 'gambit_state_v2',
-    version: '1.3.2',
+    version: '1.3.3',
     U: global.GambitUI,
     D: global.GambitData,
     C: global.ChessEngine,
@@ -2182,13 +2182,22 @@
     ];
   };
 
-  // Hint arrows are gold on the six classic boards; the dark and light boards
-  // look better with a cool blue that matches their pieces and coordinates.
-  App.hintColor = function () {
+  // Board arrows follow the board palette. The six classic boards keep the
+  // familiar gold hint / green best / red threat; the dark and light boards use
+  // cool blues, mint and muted coral so nothing clashes with their blue-grey
+  // pieces and coordinates.
+  App.arrowColor = function (kind) {
     const theme = (App.state && App.state.settings && App.state.settings.theme) || 'green';
-    if (theme === 'obsidian') return '#63b6d8';
-    if (theme === 'paper') return '#4a8fb5';
-    return '#f0b93b';
+    const cool = theme === 'obsidian' || theme === 'paper';
+    if (!cool) {
+      if (kind === 'best') return '#81b64c';
+      if (kind === 'threat') return '#e85a51';
+      return '#f0b93b';
+    }
+    const dark = theme === 'obsidian';
+    if (kind === 'best') return dark ? '#5ac9a4' : '#3d8f6d';
+    if (kind === 'threat') return dark ? '#e4807a' : '#c2544c';
+    return dark ? '#63b6d8' : '#4a8fb5';
   };
 
   App.pieceSets = function () {

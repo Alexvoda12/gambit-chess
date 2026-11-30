@@ -523,7 +523,14 @@
     }
 
     _drawArrows(arrows) {
+      // Arrows are painted under the pieces (see .board-arrows): the shaft comes
+      // out from behind the piece it starts on instead of being drawn across its
+      // artwork. The tip is pulled back to the edge of a piece standing on the
+      // target square, so the whole head stays visible instead of disappearing
+      // behind that piece.
       this.arrowsEl.innerHTML = '';
+      // Half-size of a piece silhouette, used to stop the tip at its edge.
+      const pieceRX = 0.34, pieceRY = 0.44;
       for (const a of arrows) {
         if (!a || !a.from || !a.to) continue;
         const [ff, fr] = this._parse(a.from);
@@ -532,9 +539,18 @@
         const [tvc, tvr] = this._visual(tf, tr);
         const x1 = fvc + .5, y1 = fvr + .5, x2 = tvc + .5, y2 = tvr + .5;
         const angle = Math.atan2(y2 - y1, x2 - x1);
-        const color = a.color || '#f0b93b';
+        const color = a.color || (global.App && global.App.arrowColor ? App.arrowColor('hint') : '#f0b93b');
+        let tip = 0;
+        try {
+          const occupied = this.game && typeof this.game.get === 'function' && this.game.get(a.to);
+          if (occupied) {
+            const cos = Math.cos(angle), sin = Math.sin(angle);
+            tip = (1 / Math.sqrt((cos / pieceRX) ** 2 + (sin / pieceRY) ** 2)) + 0.02;
+          }
+        } catch (err) { tip = 0; }
+        const ex = x2 - Math.cos(angle) * tip, ey = y2 - Math.sin(angle) * tip;
         const head = 0.28;
-        const hx = x2 - Math.cos(angle) * head, hy = y2 - Math.sin(angle) * head;
+        const hx = ex - Math.cos(angle) * head, hy = ey - Math.sin(angle) * head;
         const left = [hx + Math.cos(angle + Math.PI / 2) * head * .65, hy + Math.sin(angle + Math.PI / 2) * head * .65];
         const right = [hx + Math.cos(angle - Math.PI / 2) * head * .65, hy + Math.sin(angle - Math.PI / 2) * head * .65];
         const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
@@ -543,7 +559,7 @@
         line.setAttribute('stroke', color); line.setAttribute('stroke-width', '.12');
         line.setAttribute('stroke-linecap', 'round'); line.setAttribute('opacity', '.9');
         const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
-        poly.setAttribute('points', `${x2},${y2} ${left[0]},${left[1]} ${right[0]},${right[1]}`);
+        poly.setAttribute('points', `${ex},${ey} ${left[0]},${left[1]} ${right[0]},${right[1]}`);
         poly.setAttribute('fill', color); poly.setAttribute('opacity', '.9');
         this.arrowsEl.appendChild(line); this.arrowsEl.appendChild(poly);
       }
