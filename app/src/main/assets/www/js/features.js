@@ -1468,7 +1468,7 @@
 
     applyHint(from, to) {
       this.hint = { from, to };
-      this.arrows = [{ from, to, color: '#f0b93b' }];
+      this.arrows = [{ from, to, color: App.hintColor() }];
       this.renderStatus();
       this.refreshBoard(false);
       this.toast('Лучший ход подсвечен');
@@ -2868,7 +2868,7 @@
         lastMove: this.lastMove || null,
         check: checkSq,
         hint: this.hint || null,
-        arrows: this.hint ? [{ from: this.hint.from, to: this.hint.to, color: '#f0b93b' }] : [],
+        arrows: this.hint ? [{ from: this.hint.from, to: this.hint.to, color: App.hintColor() }] : [],
         animate: !!animate,
         preservePieces: !!animate,
         onSelect: (sq) => {
@@ -3342,7 +3342,7 @@
         || (step.type === 'line' && !this.stepDone && !this.lineBusy)
         || (step.type === 'square' && !this.squareDone);
       const arrows = (step.arrows || []).slice();
-      if (this.hint) arrows.push({ from: this.hint.from, to: this.hint.to, color: '#f0b93b' });
+      if (this.hint) arrows.push({ from: this.hint.from, to: this.hint.to, color: App.hintColor() });
       this.board.render({
         orientation: this.orientation,
         theme: App.state.settings.theme,

@@ -403,34 +403,68 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   touch-action: none;
   --light: #eeeed2; --dark: #769656; --last: rgba(246, 246, 105, .56);
   --coord-light: #6d8d50; --coord-dark: #eeeed2;
+  --sel: rgba(246, 246, 105, .72);
+  --hint-from: rgba(240, 185, 59, .55);
+  --dot: rgba(20, 28, 12, .24);
+  --dot-hi: rgba(20, 28, 12, .32);
+  --dot-ring-bg: rgba(20, 28, 12, .06);
+  --dot-target: rgba(20, 28, 12, .3);
+  --dot-target-ring: rgba(20, 28, 12, .38);
+  --dot-target-bg: rgba(20, 28, 12, .08);
 }
 .board[data-theme="brown"] { --light: #f0d9b5; --dark: #b58863; --last: rgba(247, 236, 112, .68); --coord-light: #a97855; --coord-dark: #f7e7c9; }
 .board[data-theme="blue"] { --light: #dde4e8; --dark: #8ca2ad; --last: rgba(247, 236, 112, .68); --coord-light: #788e9a; --coord-dark: #f0f4f6; }
 .board[data-theme="purple"] { --light: #e9e2f2; --dark: #8e76a8; --last: rgba(247, 236, 112, .7); --coord-light: #80699b; --coord-dark: #f1eafa; }
 .board[data-theme="night"] { --light: #c9d0d2; --dark: #5f707a; --last: rgba(244, 222, 106, .62); --coord-light: #56666f; --coord-dark: #eef2f3; }
 .board[data-theme="wood"] { --light: #e7cfa8; --dark: #a87546; --last: rgba(250, 226, 123, .6); --coord-light: #946a40; --coord-dark: #f3e4c6; }
-/* Dark board: night piece set for both colours (outlined black pieces). */
-.board[data-theme="obsidian"] { background: #131f24; --light: #23353b; --dark: #131f24; --last: rgba(247, 236, 112, .34); --coord-light: #8fb0b9; --coord-dark: #5f828c; }
+/* Dark board: night piece set for both colours (outlined black pieces). The
+   classic yellow last-move/hint tint turns olive on this palette, so both new
+   boards use a cool blue accent and light move dots instead. */
+.board[data-theme="obsidian"] {
+  background: #131f24; --light: #23353b; --dark: #131f24;
+  --last: rgba(96, 170, 202, .34);
+  --sel: rgba(110, 186, 214, .5);
+  --hint-from: rgba(96, 170, 202, .4);
+  --dot: rgba(226, 240, 246, .36);
+  --dot-hi: rgba(226, 240, 246, .5);
+  --dot-ring-bg: rgba(226, 240, 246, .1);
+  --dot-target: rgba(226, 240, 246, .44);
+  --dot-target-ring: rgba(226, 240, 246, .62);
+  --dot-target-bg: rgba(226, 240, 246, .14);
+  --coord-light: #8fb0b9; --coord-dark: #5f828c;
+}
 /* Light board: day piece set for both colours (outlined white pieces). */
-.board[data-theme="paper"] { background: #ffffff; --light: #ffffff; --dark: #f2f4f5; --last: rgba(255, 214, 64, .42); --coord-light: #9fadb3; --coord-dark: #93a1a7; }
+.board[data-theme="paper"] {
+  background: #ffffff; --light: #ffffff; --dark: #f2f4f5;
+  --last: rgba(104, 156, 188, .3);
+  --sel: rgba(104, 156, 188, .46);
+  --hint-from: rgba(104, 156, 188, .34);
+  --dot: rgba(34, 74, 90, .26);
+  --dot-hi: rgba(34, 74, 90, .34);
+  --dot-ring-bg: rgba(34, 74, 90, .06);
+  --dot-target: rgba(34, 74, 90, .3);
+  --dot-target-ring: rgba(34, 74, 90, .4);
+  --dot-target-bg: rgba(34, 74, 90, .08);
+  --coord-light: #9fadb3; --coord-dark: #93a1a7;
+}
 .board-squares { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); border-radius: inherit; overflow: hidden; }
 .sq { position: relative; overflow: hidden; }
 .sq.light { background: var(--light); }
 .sq.dark { background: var(--dark); }
 .sq.last::before { content: ''; position: absolute; inset: 0; background: var(--last); }
-.sq.selected::before { content: ''; position: absolute; inset: 0; background: rgba(246, 246, 105, .72); }
-.sq.hint-from::before { content: ''; position: absolute; inset: 0; background: rgba(240, 185, 59, .55); }
-.sq .dot { position: absolute; z-index: 2; left: 50%; top: 50%; width: 28%; height: 28%; border-radius: 50%; background: rgba(20, 28, 12, .24); transform: translate(-50%, -50%) scale(1); transition: transform .18s cubic-bezier(.2,.8,.2,1), background-color .18s ease; pointer-events: none; }
-.sq .capture-ring { position: absolute; z-index: 2; inset: 5%; border: 4px solid rgba(20, 28, 12, .24); border-radius: 50%; transform: scale(1); transition: transform .18s cubic-bezier(.2,.8,.2,1), background-color .18s ease, border-color .18s ease; pointer-events: none; }
-.board.holding .sq .dot { transform: translate(-50%, -50%) scale(1.42); background: rgba(20, 28, 12, .32); }
-.board.holding .sq .capture-ring { transform: scale(1.075); border-color: rgba(20, 28, 12, .32); background: rgba(20, 28, 12, .06); }
+.sq.selected::before { content: ''; position: absolute; inset: 0; background: var(--sel); }
+.sq.hint-from::before { content: ''; position: absolute; inset: 0; background: var(--hint-from); }
+.sq .dot { position: absolute; z-index: 2; left: 50%; top: 50%; width: 28%; height: 28%; border-radius: 50%; background: var(--dot); transform: translate(-50%, -50%) scale(1); transition: transform .18s cubic-bezier(.2,.8,.2,1), background-color .18s ease; pointer-events: none; }
+.sq .capture-ring { position: absolute; z-index: 2; inset: 5%; border: 4px solid var(--dot); border-radius: 50%; transform: scale(1); transition: transform .18s cubic-bezier(.2,.8,.2,1), background-color .18s ease, border-color .18s ease; pointer-events: none; }
+.board.holding .sq .dot { transform: translate(-50%, -50%) scale(1.42); background: var(--dot-hi); }
+.board.holding .sq .capture-ring { transform: scale(1.075); border-color: var(--dot-hi); background: var(--dot-ring-bg); }
 /* The legal destination currently under the dragged piece is the move that
    will be played if the piece is released. Grow that marker well beyond one
    board cell so the intended drop square is obvious even when the dragged
    piece covers its centre. */
 .board.holding .sq.drop-target { overflow: visible; z-index: 3; }
-.board.holding .sq.drop-target .dot { transform: translate(-50%, -50%) scale(5.36); background: rgba(20, 28, 12, .3); }
-.board.holding .sq.drop-target .capture-ring { transform: scale(1.67); border-color: rgba(20, 28, 12, .38); background: rgba(20, 28, 12, .08); }
+.board.holding .sq.drop-target .dot { transform: translate(-50%, -50%) scale(5.36); background: var(--dot-target); }
+.board.holding .sq.drop-target .capture-ring { transform: scale(1.67); border-color: var(--dot-target-ring); background: var(--dot-target-bg); }
 .sq.check::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, rgba(255, 60, 50, .9) 0%, rgba(255, 60, 50, .55) 32%, rgba(255, 60, 50, 0) 72%); z-index: 1; }
 .sq .coord { position: absolute; font-size: clamp(8px, 2.2vw, 10px); font-weight: 700; z-index: 5; pointer-events: none; opacity: .9; text-shadow: 0 1px 1px rgba(0,0,0,.18); }
 .sq .coord-file { right: 4%; bottom: 2%; }

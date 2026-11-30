@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.3.1-81b64c?style=flat-square" alt="Version 1.3.1">
-  <img src="https://img.shields.io/badge/versionCode-46-4aa8df?style=flat-square" alt="versionCode 46">
+  <img src="https://img.shields.io/badge/version-1.3.2-81b64c?style=flat-square" alt="Version 1.3.2">
+  <img src="https://img.shields.io/badge/versionCode-47-4aa8df?style=flat-square" alt="versionCode 47">
   <img src="https://img.shields.io/badge/Android-6.0%2B-3ddc84?style=flat-square" alt="Android 6.0+">
   <img src="https://img.shields.io/badge/play-offline-ff6b6b?style=flat-square" alt="Offline">
 </p>
@@ -69,7 +69,9 @@ board-left / panel-right.
   automatically when opened.
 - **Country picker**: 197 countries and territories with searchable names and flags.
 - **Board themes**: green, wood, blue, lavender, night, maple, plus a dark board
-  (`#131f24` / `#23353b`) and a light board (`#ffffff` / `#f2f4f5`).
+  (`#131f24` / `#23353b`) and a light board (`#ffffff` / `#f2f4f5`). The two new
+  boards swap the classic yellow last-move/hint tint for a cool blue accent so it
+  does not turn olive on the dark squares.
 - **Piece themes**: *classic* (one universal outlined set) or *minimal* (adapts to the
   board: outlined black pieces on the dark board, outlined white pieces on the light board,
   and on the classic boards white pieces come from the night set while black pieces come
@@ -223,7 +225,7 @@ gambit-chess/
 
 ## Version
 
-Current release: **1.3.1** (`versionCode 46`), package `com.gambit.chess`.
+Current release: **1.3.2** (`versionCode 47`), package `com.gambit.chess`.
 
 Prebuilt APK files are not committed to the repository. Build one with the
 commands above.

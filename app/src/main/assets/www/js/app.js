@@ -3,7 +3,7 @@
   'use strict';
   const App = {
     KEY: 'gambit_state_v2',
-    version: '1.3.1',
+    version: '1.3.2',
     U: global.GambitUI,
     D: global.GambitData,
     C: global.ChessEngine,
@@ -2180,6 +2180,15 @@
       { id: 'obsidian', name: 'Тёмная', colors: ['#23353b', '#131f24', '#131f24', '#23353b'] },
       { id: 'paper', name: 'Светлая', colors: ['#ffffff', '#f2f4f5', '#f2f4f5', '#ffffff'] }
     ];
+  };
+
+  // Hint arrows are gold on the six classic boards; the dark and light boards
+  // look better with a cool blue that matches their pieces and coordinates.
+  App.hintColor = function () {
+    const theme = (App.state && App.state.settings && App.state.settings.theme) || 'green';
+    if (theme === 'obsidian') return '#63b6d8';
+    if (theme === 'paper') return '#4a8fb5';
+    return '#f0b93b';
   };
 
   App.pieceSets = function () {
