@@ -18,6 +18,9 @@
         selected: null, legal: [], lastMove: null, check: null, arrows: [], marks: [], badge: null,
         onSelect: null, onMove: null, onSquare: null, tapOnly: false, hint: null, preservePieces: false
       }, options || {});
+      // The browser build uses a mouse cursor, so the grabbed piece stays
+      // where it was picked up instead of rising under the finger.
+      this.webMode = !global.GambitNative;
       this.game = null;
       this.pointer = null;
       this.drag = null;
@@ -35,6 +38,7 @@
 
     _build() {
       this.host.classList.add('board');
+      if (this.webMode) this.host.classList.add('board-web');
       this.host.innerHTML = `
         <div class="board-squares"></div>
         <div class="board-pieces"></div>
@@ -576,6 +580,7 @@
           vc: sq.vc, vr: sq.vr,
           rect: r,
           cellW: r ? r.width / 8 : 0, cellH: r ? r.height / 8 : 0,
+          startX: e.clientX, startY: e.clientY,
           tx: 0, ty: 0,
           tilt: 0, tiltVel: 0, vx: 0,
           lastX: e.clientX, lastMoveAt: performance.now(),
@@ -643,6 +648,12 @@
       if (!d.cellH) d.cellH = d.rect.height / 8;
       d.tx = clientX - (d.rect.left + d.vc * d.cellW + d.cellW / 2);
       d.ty = clientY - (d.rect.top + d.vr * d.cellH + d.cellH * PIECE_BASE_Y);
+      if (this.webMode) {
+        // Follow the cursor from the exact grab point: the piece keeps its
+        // place under the mouse instead of jumping up to sit on its base.
+        d.tx = clientX - d.startX;
+        d.ty = clientY - d.startY;
+      }
       d.el.style.transform = `translate3d(${d.tx.toFixed(2)}px, ${d.ty.toFixed(2)}px, 0)`;
     }
 

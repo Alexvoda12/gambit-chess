@@ -342,6 +342,15 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   will-change: transform;
   filter: none;
 }
+/* Browser build: the cursor already marks the grab point, so the piece only
+   grows a little and stays exactly where it was picked up. */
+.board-web .board-piece.held .piece-svg { transform: scale(1.06); }
+.board-web .board-piece.dragging .piece-svg {
+  transform-origin: 50% 50%;
+  transform: scale(1.16) rotate(var(--drag-tilt, 0deg));
+}
+.board-web .board-piece.held::after,
+.board-web .board-piece.dragging::after { opacity: .32; }
 .board-piece.pop { animation: piecePop .2s ease both; }
 .board-ghost { pointer-events: none; z-index: 3; }
 /* While the flying drop copy is on its way, the real destination piece stays
