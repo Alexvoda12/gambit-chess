@@ -3,7 +3,7 @@
   'use strict';
   const App = {
     KEY: 'gambit_state_v2',
-    version: '1.3.3',
+    version: '1.3.4',
     U: global.GambitUI,
     D: global.GambitData,
     C: global.ChessEngine,
@@ -1552,13 +1552,6 @@
         <button class="menu-row" data-act="export-pgn"><span class="mr-ico">${App.icon('share', 17)}</span><span class="mr-t">Поделиться последней партией</span><span class="mr-v">PGN</span>${App.icon('chevron', 16, 'chev')}</button>
         <button class="menu-row" data-act="save-last-pgn"><span class="mr-ico">${App.icon('download', 17)}</span><span class="mr-t">Сохранить последнюю партию</span><span class="mr-v">PGN</span>${App.icon('chevron', 16, 'chev')}</button>
         <button class="menu-row" data-act="open-about"><span class="mr-ico">${App.icon('info', 17)}</span><span class="mr-t">Об игре</span><span class="mr-v">${App.version}</span>${App.icon('chevron', 16, 'chev')}</button>
-      </div>
-
-      <div class="about-card card">
-        <span class="about-logo">${App.U.pieceSVG('n', 'w')}</span>
-        <h3>Gambit</h3>
-        <p>Полностью офлайн шахматы с движком, задачами и уроками. Никаких сетевых партий и рекламы.</p>
-        <p class="lic">${App.D.PUZZLES.length} задач · ${App.D.LESSONS.length} уроков</p>
       </div>
     </div>`;
   };
