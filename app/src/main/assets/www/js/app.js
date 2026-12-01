@@ -3,7 +3,7 @@
   'use strict';
   const App = {
     KEY: 'gambit_state_v2',
-    version: '1.3.13',
+    version: '1.3.14',
     U: global.GambitUI,
     D: global.GambitData,
     C: global.ChessEngine,

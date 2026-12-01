@@ -851,7 +851,10 @@
       const count = this.screen && $('#gameLogCount', this.screen.el);
       if (!host) return;
       const h = this.game.history;
-      if (count) count.textContent = h.length ? `${Math.ceil(h.length / 2)} ${Math.ceil(h.length / 2) === 1 ? 'ход' : 'ходов'}` : '';
+      if (count) {
+        const moves = Math.ceil(h.length / 2);
+        count.textContent = h.length ? `${moves} ${App.pluralMoves(moves)}` : '';
+      }
       if (!h.length) {
         if (host.dataset.logLen !== '0') {
           host.innerHTML = '<div class="gl-empty">История ходов появится здесь</div>';
