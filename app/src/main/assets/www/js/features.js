@@ -656,24 +656,30 @@
       return { name: 'Гость', rating: null, flag: null, avatar: U.avatarSVG(D.AVATARS[5]), isBot: false, localName: 'Чёрные' };
     }
 
+    // Captured pieces come from the move history, not from the pieces left on
+    // the board. Counting the board against the starting set breaks on
+    // promotion: the pawn disappears (and looked captured) while the new queen
+    // exceeded the starting set (and was ignored).
     captureSnapshot(color) {
-      const enemy = opp(color);
-      const initial = { p: 8, n: 2, b: 2, r: 2, q: 1 };
-      const counts = { p: 0, n: 0, b: 0, r: 0, q: 0 };
+      const list = [];
+      const hist = this.game.history || [];
+      for (let i = 0; i < hist.length; i++) {
+        const m = hist[i];
+        if (m && m.color === color && m.captured) list.push(m.captured);
+      }
+      return list;
+    }
+
+    boardMaterial(color) {
+      let sum = 0;
       for (let r = 0; r < 8; r++) {
         for (let f = 0; f < 8; f++) {
           const p = this.game.board[f + r * 16];
-          if (p && (p >= 8 ? 'b' : 'w') === enemy) {
-            const t = 'pnbrqk'[(p & 7) - 1];
-            if (t in counts) counts[t]++;
-          }
+          if (!p || (p >= 8 ? 'b' : 'w') !== color) continue;
+          sum += VALUE['pnbrqk'[(p & 7) - 1]] || 0;
         }
       }
-      const list = [];
-      for (const t of ['p', 'n', 'b', 'r', 'q']) {
-        for (let i = 0; i < Math.max(0, initial[t] - counts[t]); i++) list.push(t);
-      }
-      return list;
+      return sum;
     }
 
     capturedBy(color) {
@@ -682,9 +688,10 @@
 
     captureInfo(color) {
       const mine = this.captureSnapshot(color);
-      const theirs = this.captureSnapshot(opp(color));
-      const sum = (arr) => arr.reduce((a, t) => a + VALUE[t], 0);
-      return { caps: mine, adv: sum(mine) - sum(theirs) };
+      // The advantage is the material on the board, so a queen made by a pawn
+      // promotion counts for its side and the missing pawn counts against it.
+      const adv = this.boardMaterial(color) - this.boardMaterial(opp(color));
+      return { caps: mine, adv };
     }
 
     materialAdvantage(color) {
