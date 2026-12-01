@@ -1658,7 +1658,7 @@
 
     copyPgn() {
       const pgn = this.buildPgn();
-      App.copyText(pgn).then(() => App.toast('PGN скопирован в буфер обмена', 'green'));
+      App.copyTextWithToast(pgn);
     }
 
     sharePgn() {
@@ -1670,7 +1670,7 @@
       try {
         if (global.GambitNative && GambitNative.savePgn) { GambitNative.savePgn(pgn); return; }
       } catch (e) {}
-      App.copyText(pgn).then(() => App.toast('PGN скопирован в буфер обмена', 'green'));
+      App.copyTextWithToast(pgn);
     }
 
     buildPgn() {

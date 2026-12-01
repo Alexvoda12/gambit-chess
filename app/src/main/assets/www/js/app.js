@@ -3,7 +3,7 @@
   'use strict';
   const App = {
     KEY: 'gambit_state_v2',
-    version: '1.3.9',
+    version: '1.3.10',
     U: global.GambitUI,
     D: global.GambitData,
     C: global.ChessEngine,
@@ -2291,18 +2291,52 @@
     });
   };
 
+  // Copy through a chain of fallbacks: async Clipboard API -> native bridge ->
+  // hidden textarea with execCommand. The promise resolves only when one of the
+  // paths worked and rejects otherwise, so the caller can tell success apart
+  // from a silent failure (a denied Clipboard API used to swallow everything).
   App.copyText = function (text) {
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
-    } catch (e) {}
-    try {
-      if (global.GambitNative && GambitNative.copyText) { GambitNative.copyText(text); return Promise.resolve(); }
-    } catch (e) {}
-    const ta = document.createElement('textarea');
-    ta.value = text; document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); } catch (e) {}
-    ta.remove();
-    return Promise.resolve();
+    const value = text == null ? '' : String(text);
+    const legacyCopy = () => {
+      try {
+        if (global.GambitNative && GambitNative.copyText) {
+          GambitNative.copyText(value);
+          return Promise.resolve();
+        }
+      } catch (e) {}
+      if (!document.body) return Promise.reject(new Error('copy unavailable'));
+      const ta = document.createElement('textarea');
+      ta.value = value;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '0';
+      ta.style.left = '-9999px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { ta.setSelectionRange(0, value.length); } catch (e) {}
+      let copied = false;
+      try { copied = document.execCommand('copy'); } catch (e) { copied = false; }
+      ta.remove();
+      return copied ? Promise.resolve() : Promise.reject(new Error('copy failed'));
+    };
+    const clipboard = navigator.clipboard;
+    if (clipboard && typeof clipboard.writeText === 'function') {
+      try {
+        // A rejected writeText (permission denied, document not focused) must
+        // continue to the native/textarea fallback instead of ending here.
+        return Promise.resolve(clipboard.writeText(value)).then(null, legacyCopy);
+      } catch (e) {}
+    }
+    return legacyCopy();
+  };
+
+  // Copy a PGN and report the real result in a toast, for both outcomes.
+  App.copyTextWithToast = function (text, okMessage) {
+    return App.copyText(text).then(
+      () => { App.toast(okMessage || 'PGN скопирован в буфер обмена', 'green'); return true; },
+      () => { App.toast('Не удалось скопировать PGN. Попробуйте ещё раз.', 'red'); return false; }
+    );
   };
 
   App.shareText = function (text, title) {
@@ -2313,11 +2347,11 @@
     if (navigator.share) {
       navigator.share({ title: title || 'Партия в Gambit', text }).catch((err) => {
         if (err && err.name === 'AbortError') return;
-        App.copyText(text).then(() => App.toast('PGN скопирован в буфер обмена', 'green'));
+        App.copyTextWithToast(text);
       });
       return;
     }
-    App.copyText(text).then(() => App.toast('PGN скопирован в буфер обмена', 'green'));
+    App.copyTextWithToast(text);
   };
 
   App.exportLastGame = function () {
@@ -2332,7 +2366,7 @@
     try {
       if (global.GambitNative && GambitNative.savePgn) { GambitNative.savePgn(pgn); return; }
     } catch (e) {}
-    App.copyText(pgn).then(() => App.toast('PGN скопирован в буфер обмена', 'green'));
+    App.copyTextWithToast(pgn);
   };
 
   App.resetProgress = function () {
