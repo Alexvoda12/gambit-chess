@@ -44,11 +44,15 @@
     <td width="50%"><img src="docs/screenshots/theme-dark.png" alt="Dark interface theme"></td>
   </tr>
   <tr>
+    <td width="50%"><img src="docs/screenshots/theme-light-board.png" alt="Light theme with the paper board and minimal pieces"></td>
+    <td width="50%"><img src="docs/screenshots/theme-dark-board.png" alt="Dark theme with the obsidian board and minimal pieces"></td>
+  </tr>
+  <tr>
     <td colspan="2" align="center"><img src="docs/screenshots/appearance.png" alt="Appearance: interface, board and piece themes" width="52%"></td>
   </tr>
 </table>
 
-<p align="center"><sub>Appearance offers three interface palettes (warm, light, dark) next to the board and piece themes.</sub></p>
+<p align="center"><sub>Appearance offers three interface palettes (warm, light, dark) next to the board and piece themes. The light and dark palettes pair with the paper and obsidian boards.</sub></p>
 
 Desktop uses a chess.com-style layout: a left navigation rail, wide multi-column content,
 player strips above and below the board, and a move panel on the right.
