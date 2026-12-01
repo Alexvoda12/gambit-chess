@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.3.11-81b64c?style=flat-square" alt="Version 1.3.11">
+  <img src="https://img.shields.io/badge/version-1.3.12-81b64c?style=flat-square" alt="Version 1.3.12">
   <img src="https://img.shields.io/badge/versionCode-51-4aa8df?style=flat-square" alt="versionCode 51">
   <img src="https://img.shields.io/badge/Android-6.0%2B-3ddc84?style=flat-square" alt="Android 6.0+">
   <img src="https://img.shields.io/badge/play-offline-ff6b6b?style=flat-square" alt="Offline">
@@ -195,6 +195,7 @@ Main suites:
 | `puzzle-hint-test.js` | hint arrow is cleared by the solving move |
 | `copy-text-test.js` | PGN copy falls back from the Clipboard API and reports failure |
 | `puzzle-next-test.js` | a new puzzle starts without the previous last-move highlight |
+| `review-graph-test.js` | taps on the review graph map to the curve points (edges included) |
 | `storage-test.js` | save/migration of games, settings and progress |
 | `lesson-course-test.js` | 55 lessons, 9 exams, gating |
 | `review-browser-test.js` | browser fallback game review |
@@ -237,7 +238,7 @@ gambit-chess/
 
 ## Version
 
-Current release: **1.3.11** (`versionCode 56`), package `com.gambit.chess`.
+Current release: **1.3.12** (`versionCode 57`), package `com.gambit.chess`.
 
 <p align="left">
   <img src="docs/screenshots/icon.png" alt="Gambit app icon" width="88">

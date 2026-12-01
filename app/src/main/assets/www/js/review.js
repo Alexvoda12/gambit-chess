@@ -2,6 +2,8 @@
 (function (global) {
   'use strict';
   const Core = global.ChessyReviewCore;
+  const { GRAPH_X0, GRAPH_X1, graphPlyAt } = Core;
+  const GRAPH_SPAN = GRAPH_X1 - GRAPH_X0;
   const Native = {
     available() { try { return !!(global.GambitNative && GambitNative.analysisAvailable()); } catch (e) { return false; } },
     start(x) { GambitNative.analysisStart(JSON.stringify(x)); },
@@ -581,15 +583,15 @@
           else if (right < ps.length) ep = ps[right].epWhite;
           else ep = .5;
         }
-        return `${8 + i / total * 304},${88 - Math.max(0, Math.min(1, ep)) * 80}`;
+        return `${GRAPH_X0 + i / total * GRAPH_SPAN},${88 - Math.max(0, Math.min(1, ep)) * 80}`;
       }).join(' ');
-      const x = 8 + (Math.max(0, Math.min(total, opts.getPly())) / total) * 304;
+      const x = GRAPH_X0 + (Math.max(0, Math.min(total, opts.getPly())) / total) * GRAPH_SPAN;
       el.innerHTML = `<div class="review-graph-card">
         <div class="review-graph-title">Оценка по ходу партии</div>
         <svg viewBox="0 0 320 96" preserveAspectRatio="none" role="img" aria-label="График оценки" data-total="${total}">
-          <line class="review-grid" x1="8" x2="312" y1="8" y2="8"/>
-          <line class="review-grid" x1="8" x2="312" y1="48" y2="48"/>
-          <line class="review-grid" x1="8" x2="312" y1="88" y2="88"/>
+          <line class="review-grid" x1="${GRAPH_X0}" x2="${GRAPH_X1}" y1="8" y2="8"/>
+          <line class="review-grid" x1="${GRAPH_X0}" x2="${GRAPH_X1}" y1="48" y2="48"/>
+          <line class="review-grid" x1="${GRAPH_X0}" x2="${GRAPH_X1}" y1="88" y2="88"/>
           <polyline points="${points}"/>
           <line class="review-cursor" x1="${x}" x2="${x}" y1="6" y2="90"/>
         </svg>
@@ -616,8 +618,9 @@
           if (t.moved) return;
           const r = svg.getBoundingClientRect();
           if (!r.width) return;
-          const ply = Math.round((ev.clientX - r.left) / r.width * total);
-          opts.goTo(Math.max(0, Math.min(total, ply)));
+          // Map through the viewBox so a tap on the plot's left/right edge
+          // lands on ply 0 / ply total instead of drifting past the curve.
+          opts.goTo(graphPlyAt(ev.clientX, r.left, r.width, total));
         });
         svg.addEventListener('pointercancel', () => { tap = null; });
       }

@@ -542,6 +542,22 @@
     return preset;
   }
 
+  // The evaluation graph is drawn inside a 320-unit-wide viewBox, with the
+  // plot between GRAPH_X0 and GRAPH_X1. The SVG stretches to the element
+  // (preserveAspectRatio="none"), so a raw pixel ratio is not the ply: map the
+  // click into viewBox units first, then into the plot range. Taps on the
+  // padding at either edge clamp to ply 0 / total instead of drifting a move.
+  const GRAPH_W = 320;
+  const GRAPH_X0 = 8;
+  const GRAPH_X1 = 312;
+
+  function graphPlyAt(clientX, left, width, total) {
+    if (!(width > 0) || !(total > 0)) return 0;
+    const vx = (clientX - left) / width * GRAPH_W;
+    const ply = Math.round((vx - GRAPH_X0) / (GRAPH_X1 - GRAPH_X0) * total);
+    return Math.max(0, Math.min(total, ply));
+  }
+
   function profileForNps(nps) {
     const id = nps < 200000 ? 'weak' : (nps <= 800000 ? 'medium' : 'powerful');
     return Object.assign({ nps }, PRESETS[id]);
@@ -575,6 +591,10 @@
     setCommentTemplates,
     computeReview,
     effectivePreset,
-    profileForNps
+    profileForNps,
+    GRAPH_W,
+    GRAPH_X0,
+    GRAPH_X1,
+    graphPlyAt
   };
 })(window);
