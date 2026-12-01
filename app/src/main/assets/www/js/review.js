@@ -534,9 +534,7 @@
         </div>`;
       } else {
         const profile = readPowerProfile() || activePowerProfile;
-        const profileText = profile
-          ? `Профиль: ${escape((Core.PRESETS[profile.id] || Core.PRESETS.medium).label)} · ${Math.round(profile.nps / 1000)} тыс. узл/с`
-          : 'Профиль мощности будет определён автоматически';
+        const profileText = escape(Core.powerProfileText(profile));
         el.innerHTML = `<div class="review-card">
           <div class="review-title">Разбор партии</div>
           <div class="review-muted">${profileText}. Stockfish проверит ваши ходы и объяснит ошибки.</div>

@@ -563,6 +563,19 @@
     return Object.assign({ nps }, PRESETS[id]);
   }
 
+  // Text for the review card. A profile with nps = 0 (no native bridge, or a
+  // benchmark that failed/timed out) means "not measured" and must never be
+  // rendered as "0 тыс. узл/с".
+  function powerProfileText(profile) {
+    if (!profile) return 'Профиль мощности будет определён автоматически';
+    const label = (PRESETS[profile.id] || PRESETS.medium).label;
+    const nps = Number(profile.nps);
+    if (profile.benchmarkFailed || !Number.isFinite(nps) || nps <= 0) {
+      return `Профиль: ${label} · скорость не определена`;
+    }
+    return `Профиль: ${label} · ${Math.round(nps / 1000)} тыс. узл/с`;
+  }
+
   global.ChessyReviewCore = {
     CATEGORIES,
     PRESETS,
@@ -592,6 +605,7 @@
     computeReview,
     effectivePreset,
     profileForNps,
+    powerProfileText,
     GRAPH_W,
     GRAPH_X0,
     GRAPH_X1,
