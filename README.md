@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.3.15-81b64c?style=flat-square" alt="Version 1.3.15">
-  <img src="https://img.shields.io/badge/versionCode-51-4aa8df?style=flat-square" alt="versionCode 51">
+  <img src="https://img.shields.io/badge/version-1.3.16-81b64c?style=flat-square" alt="Version 1.3.16">
+  <img src="https://img.shields.io/badge/versionCode-61-4aa8df?style=flat-square" alt="versionCode 61">
   <img src="https://img.shields.io/badge/Android-6.0%2B-3ddc84?style=flat-square" alt="Android 6.0+">
   <img src="https://img.shields.io/badge/play-offline-ff6b6b?style=flat-square" alt="Offline">
 </p>
@@ -40,6 +40,17 @@
 
 <table>
   <tr>
+    <td colspan="2" align="center"><img src="docs/screenshots/lesson-path.png" alt="Lesson path with chapter banners, chess-piece nodes and progress"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/screenshots/mobile-lessons.png" alt="Phone lesson path with the current lesson, locked lessons and a gold exam" width="34%"></td>
+  </tr>
+</table>
+
+<p align="center"><sub>The course map replaces the old lesson rectangles: a coach header, flat chapter banners, a winding road, chess-piece nodes, gold exams and collapsed locked chapters. The 55 lessons and 9 bot-gated exams are unchanged.</sub></p>
+
+<table>
+  <tr>
     <td width="50%"><img src="docs/screenshots/theme-light.png" alt="Light interface theme"></td>
     <td width="50%"><img src="docs/screenshots/theme-dark.png" alt="Dark interface theme"></td>
   </tr>
@@ -54,8 +65,9 @@
 
 <p align="center"><sub>Appearance offers three interface palettes (warm, light, dark) next to the board and piece themes. The light and dark palettes pair with the paper and obsidian boards.</sub></p>
 
-Desktop uses a chess.com-style layout: a left navigation rail, wide multi-column content,
-player strips above and below the board, and a move panel on the right.
+Desktop uses a chess.com-style layout: a left navigation rail with icons and labels side by
+side, wide multi-column content, player strips above and below the board, and a move panel
+on the right.
 Phone portrait keeps the compact single-column layout; landscape switches to
 board-left / panel-right.
 
@@ -66,7 +78,10 @@ board-left / panel-right.
 - **Play offline** against 20+ bots with a difficulty slider, clocks, hints, arrows and
   a full move history.
 - **Course**: 10 chapters, 55 lessons and 9 exams, gated by bot victories, plus two
-  bonus bosses (Anna 1950 and Alexander 2800).
+  bonus bosses (Anna 1950 and Alexander 2800). The lessons are laid out as a winding
+  Duolingo/chess.com-style map with a coach header, chapter banners, chess-piece nodes,
+  gold gate exams and per-chapter progress. Locked chapters collapse into compact
+  teasers instead of a wall of grey nodes; completed chapters can be replayed.
 - **Puzzles**: daily challenge, rated puzzle categories, promotions and tactical motifs.
 - **Game review**: local Stockfish analysis with accuracy, blunder/mistake badges,
   best-move arrows, an evaluation graph and key moments. Finished games are reviewed
@@ -205,6 +220,8 @@ Main suites:
 | `engine-parse-square-test.js` | invalid squares return -1 (no NaN) at the API boundary |
 | `storage-test.js` | save/migration of games, settings and progress |
 | `lesson-course-test.js` | 55 lessons, 9 exams, gating |
+| `lesson-path-test.js` | path geometry, gates, bonus nodes and piece icons |
+| `lesson-close-test.js` | closing a lesson keeps refs clean and restores the map scroll |
 | `review-browser-test.js` | browser fallback game review |
 | `responsive-test.js` | phone / tablet / desktop layout rules |
 | `drop-animation-test.js` | drag-and-drop move handling |
@@ -245,7 +262,7 @@ gambit-chess/
 
 ## Version
 
-Current release: **1.3.15** (`versionCode 60`), package `com.gambit.chess`.
+Current release: **1.3.16** (`versionCode 61`), package `com.gambit.chess`.
 
 <p align="left">
   <img src="docs/screenshots/icon.png" alt="Gambit app icon" width="88">

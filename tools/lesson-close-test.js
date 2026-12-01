@@ -27,7 +27,7 @@ global.App = {
   updateChrome: () => {},
   markActivity: () => {},
   toast: () => {},
-  setTab: (tab) => { App.lastTab = tab; },
+  setTab: (tab, opts) => { App.lastTab = tab; App.lastTabOpts = opts || null; },
   closeScreen: () => { App.closeScreenCalled = (App.closeScreenCalled || 0) + 1; },
   openScreen: (html, opts) => {
     const el = { dataset: {}, classList: { add() {}, remove() {} } };
@@ -60,6 +60,7 @@ function reset() {
   App.ui.screens = [];
   App.closeScreenCalled = 0;
   App.lastTab = null;
+  App.lastTabOpts = null;
 }
 
 reset();
@@ -74,6 +75,9 @@ check('lesson-close clears global session refs',
 check('lesson-close closes the lesson screen',
   first.screen === null && App.ui.screens.length === 0 && !App.closeScreenCalled,
   { screen: first.screen, screens: App.ui.screens.length, fallback: App.closeScreenCalled });
+check('lesson-close keeps the lesson-path scroll position',
+  App.lastTab === 'lessons' && !!App.lastTabOpts && App.lastTabOpts.keepScroll === true,
+  { tab: App.lastTab, opts: App.lastTabOpts });
 
 reset();
 const oldLesson = App.openLesson('lesson-a', 0);

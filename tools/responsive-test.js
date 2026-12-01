@@ -34,10 +34,12 @@ check('landscape board is limited by viewport width', /min\(64%, calc\(100vh - 9
 
 check('desktop rail breakpoint exists', /@media \(min-width: 760px\) and \(min-height: 560px\)/.test(css));
 check('desktop rail turns tabs into a left column', /\.tabbar\s*\{[^}]*flex-direction:\s*column/.test(css));
-check('desktop content clears the rail', /#app\s*\{[^}]*padding-left:\s*84px/.test(css));
+check('desktop content clears the rail', /#app\s*\{[^}]*padding-left:\s*176px/.test(css));
 check('desktop app fills the window', /@media \(min-width: 760px\) and \(min-height: 560px\)[\s\S]*?#app\s*\{[^}]*max-width:\s*none/.test(css));
 check('desktop rail sits at the window edge', /@media \(min-width: 760px\) and \(min-height: 560px\)[\s\S]*?\.tabbar\s*\{[^}]*left:\s*0/.test(css));
-check('desktop screens fill the space right of the rail', /\.screen\s*\{[^}]*left:\s*84px[^}]*right:\s*0[^}]*max-width:\s*none/.test(css));
+check('desktop rail is wide enough for labels beside icons', /@media \(min-width: 760px\) and \(min-height: 560px\)[\s\S]*?\.tabbar\s*\{[^}]*width:\s*176px/.test(css));
+check('desktop rail puts labels beside icons', /@media \(min-width: 760px\) and \(min-height: 560px\)[\s\S]*?\.tab\s*\{[^}]*flex-direction:\s*row/.test(css));
+check('desktop screens fill the space right of the rail', /\.screen\s*\{[^}]*left:\s*176px[^}]*right:\s*0[^}]*max-width:\s*none/.test(css));
 check('desktop screen content is capped and centered', /\.screen > \.screen-body\s*\{[^}]*max-width:\s*1240px[^}]*margin-left:\s*auto/.test(css));
 check('desktop content stays centered on ultra-wide screens', /\.view\s*\{[^}]*max-width:\s*1360px[^}]*margin:\s*0 auto/.test(css));
 check('page background matches the app edge', /--bg-outer:\s*#201f1c/.test(css) && /body\s*\{[^}]*background:\s*var\(--bg-outer\)/.test(css));

@@ -3,7 +3,7 @@
   'use strict';
   const App = {
     KEY: 'gambit_state_v2',
-    version: '1.3.15',
+    version: '1.3.16',
     U: global.GambitUI,
     D: global.GambitData,
     C: global.ChessEngine,
@@ -1088,6 +1088,7 @@
     view.innerHTML = App.renderTab(tab);
     if (!keepScroll) window.scrollTo(0, 0);
     App.afterTabRender(tab);
+    if (tab === 'lessons' && !keepScroll) App.scrollLessonsToCurrent();
   };
 
   App.renderTab = function (tab) {
@@ -1391,129 +1392,249 @@
   };
 
   /* ---------------- LESSONS ---------------- */
+  App.lessonPathModel = function () {
+    const LP = global.GambitLessonPath;
+    if (!LP) return null;
+    return LP.build({
+      chapters: App.D.LESSON_CHAPTERS || [],
+      getLessons: function (chapterId) {
+        return App.D.getChapterLessons ? App.D.getChapterLessons(chapterId) : [];
+      },
+      isLessonDone: App.isLessonDone,
+      isLessonUnlocked: App.isLessonUnlocked,
+      isChapterUnlocked: App.isChapterUnlocked,
+      gatePassed: App.gatePassed,
+      target: App.currentTarget(),
+      bonusByChapter: {
+        mastery: [
+          { bot: 'anna', name: 'Анна', rating: 1950 },
+          { bot: 'alexander', name: 'Александр', rating: 2800 }
+        ]
+      }
+    });
+  };
+
+  App.scrollLessonsToCurrent = function () {
+    const node = $('.lp-node.is-current');
+    if (!node) return;
+    const top = node.getBoundingClientRect().top + window.scrollY;
+    if (top <= window.innerHeight * 0.92) return;
+    window.scrollTo(0, Math.max(0, top - window.innerHeight * 0.38));
+  };
+
   App.renderLessons = function () {
     const chapters = App.D.LESSON_CHAPTERS || [];
-    const totals = App.lessonTotals();
-    const pct = totals.total ? Math.round(totals.done / totals.total * 100) : 0;
+    const model = App.lessonPathModel();
+    const totals = model || { done: 0, total: 0, pct: 0, gatesPassed: 0, gatesTotal: 0, sections: [], complete: false };
     const target = App.currentTarget();
+    const stats = (App.state && App.state.stats) || {};
+    const streak = Math.max(0, Number(stats.streak) || 0);
+    const pct = totals.pct || 0;
+    const chapterIndex = target.chapter ? chapters.findIndex((c) => c.id === target.chapter.id) + 1 : 0;
+
     let targetAct = '';
-    let targetIcon = 'play';
-    let targetKicker = 'Следующий шаг';
-    let targetTitle = '';
-    let targetSub = '';
+    let targetIcon = 'trophy';
+    let targetKicker = 'Курс завершён';
+    let targetTitle = 'Все главы пройдены';
+    let targetSub = 'Все уроки и экзамены сданы';
+    let introTitle = 'Курс пройден!';
+    let introText = 'Все уроки и экзамены позади. Пора играть партии.';
     if (target.type === 'lesson') {
       targetAct = `data-act="open-lesson" data-id="${target.lesson.id}"`;
       targetIcon = target.lesson.icon || 'book';
-      targetKicker = `Глава ${chapters.findIndex((c) => c.id === target.chapter.id) + 1} · ${target.chapter.title}`;
+      targetKicker = `Глава ${chapterIndex} · ${target.chapter.short || target.chapter.title}`;
       targetTitle = target.lesson.title;
       targetSub = `${target.lesson.minutes} мин · ${target.lesson.goal || target.chapter.subtitle}`;
+      introTitle = `Продолжим: «${target.lesson.title}»?`;
+      introText = `${target.chapter.title} · ${target.lesson.minutes} мин`;
     } else if (target.type === 'gate') {
       targetAct = `data-act="open-exam" data-chapter="${target.chapter.id}"`;
       targetIcon = 'crown';
-      targetKicker = `Экзамен главы ${chapters.findIndex((c) => c.id === target.chapter.id) + 1}`;
+      targetKicker = `Экзамен · глава ${chapterIndex}`;
       targetTitle = `${target.gate.name} · ${target.gate.rating}`;
-      targetSub = chapters.length && chapters[chapters.length - 1].id === target.chapter.id
+      targetSub = chapterIndex === chapters.length
         ? 'Победите бота, чтобы завершить курс'
         : 'Победите бота, чтобы открыть следующую главу';
-    } else {
-      targetIcon = 'trophy';
-      targetKicker = 'Курс завершён';
-      targetTitle = 'Все главы и экзамены пройдены';
-      targetSub = 'Играйте партии, решайте задачи и разбирайте свои ошибки';
+      introTitle = `Остался экзамен: ${target.gate.name} ${target.gate.rating}`;
+      introText = chapterIndex === chapters.length
+        ? 'Победите бота, чтобы завершить курс.'
+        : 'Победите бота, чтобы открыть следующую главу.';
     }
-    const targetHtml = targetAct
-      ? `<button class="course-next-card" ${targetAct}>
-          <span class="cn-ico">${App.icon(targetIcon, 22)}</span>
-          <span class="cn-body"><span class="cn-kicker">${esc(targetKicker)}</span><span class="cn-title">${esc(targetTitle)}</span><span class="cn-sub">${esc(targetSub)}</span></span>
-          <span class="cn-arrow">${App.icon('arrowRight', 18)}</span>
-        </button>`
-      : `<div class="course-next-card complete">
-          <span class="cn-ico">${App.icon(targetIcon, 22)}</span>
-          <span class="cn-body"><span class="cn-kicker">${esc(targetKicker)}</span><span class="cn-title">${esc(targetTitle)}</span><span class="cn-sub">${esc(targetSub)}</span></span>
-          <span class="cn-arrow">${App.icon('check', 18)}</span>
-        </div>`;
 
-    const cards = chapters.map((chapter, index) => {
-      const progress = App.chapterProgress(chapter.id);
-      const unlocked = progress.unlocked;
-      const active = (target.type === 'lesson' || target.type === 'gate') && target.chapter.id === chapter.id;
-      let requirement = '';
-      if (index > 0 && !unlocked) {
-        const previous = chapters[index - 1];
-        const prevProgress = App.chapterProgress(previous.id);
-        if (!prevProgress.allDone) {
-          requirement = `Пройдите все уроки главы «${previous.title}» — ${prevProgress.done} из ${prevProgress.total}.`;
-        } else if (previous.gate && !App.gatePassed(previous.id)) {
-          requirement = `Победите ${esc(App.botCase(previous.gate.botId, 'acc', previous.gate.rating))} (${previous.gate.rating}) в экзамене главы «${previous.title}».`;
-        } else {
-          requirement = 'Глава пока закрыта.';
+    const targetPiece = target.type === 'lesson' && global.GambitLessonPath
+      ? global.GambitLessonPath.pieceForLesson(target.lesson)
+      : null;
+    const goMarkup = function (cls, withSub) {
+      const tag = targetAct ? 'button' : 'div';
+      const kicker = withSub ? targetKicker : (targetAct ? 'Продолжить обучение' : 'Курс завершён');
+      const body = `<span class="lp-go-body"><small>${esc(kicker)}</small><b>${esc(targetTitle)}</b>${withSub ? `<span class="lp-go-sub">${esc(targetSub)}</span>` : ''}</span>`;
+      return `<${tag} class="${cls}${targetAct ? '' : ' is-complete'}" ${targetAct}>` +
+        `<span class="lp-go-ico">${targetPiece ? `<img class="lp-go-piece" src="img/pieces/classic/w${targetPiece}.png" alt="" draggable="false">` : App.icon(targetIcon, 20)}</span>${body}` +
+        `<span class="lp-go-arrow">${App.icon(targetAct ? 'arrowRight' : 'check', 18)}</span></${tag}>`;
+    };
+
+    const chapterArt = { basics: 'n', rules: 'k', 'first-mates': 'q', 'tactics-1': 'n', opening: 'b', 'strategy-1': 'r', endgame: 'k', 'tactics-2': 'n', 'strategy-2': 'q', mastery: 'k' };
+
+    const requirement = function (section, index) {
+      if (!section.unlocked) {
+        const prev = chapters[index - 1];
+        const prevSection = model.sections[index - 1];
+        if (prevSection && !prevSection.unlocked) {
+          return { icon: 'lock', text: `Откроется после главы «${prev.title}».` };
         }
-      } else if (index === 0) {
-        requirement = 'Доступно с самого начала.';
-      } else if (progress.allDone && chapter.gate && !progress.gatePassed) {
-        requirement = `Все уроки пройдены. Остался экзамен: ${chapter.gate.name} (${chapter.gate.rating}).`;
-      } else {
-        requirement = chapter.subtitle;
+        if (prevSection && !prevSection.allDone) {
+          return { icon: 'lock', text: `Пройдите все уроки главы «${prev.title}» — ${prevSection.lessonsDone} из ${prevSection.lessonsTotal}.` };
+        }
+        if (prev && prev.gate && !(prevSection && prevSection.gatePassed)) {
+          return { icon: 'lock', text: `Победите ${App.botCase(prev.gate.botId, 'acc', prev.gate.rating)} (${prev.gate.rating}) в экзамене главы «${prev.title}».` };
+        }
+        return { icon: 'lock', text: 'Глава пока закрыта.' };
       }
-      const rows = progress.lessons.map((lesson, lessonIndex) => {
-        const done = App.isLessonDone(lesson.id);
-        const state = App.lessonState(lesson.id);
-        const current = state === 'current';
-        const locked = state === 'locked';
-        return `<button class="lesson-row ${done ? 'done' : ''} ${current ? 'current' : ''} ${locked ? 'locked' : ''}" data-act="open-lesson" data-id="${lesson.id}" ${locked ? 'disabled' : ''}>
-          <span class="lr-index">${done ? App.icon('check', 13) : locked ? App.icon('lock', 13) : lessonIndex + 1}</span>
-          <span class="lr-body"><span class="lr-title">${esc(lesson.title)}</span><span class="lr-sub">${esc(lesson.goal || '')}</span></span>
-          <span class="lr-meta">${lesson.minutes} мин</span>
-          ${current ? `<span class="lr-go">${App.icon('play', 12)}</span>` : ''}
-        </button>`;
-      }).join('');
-      const gateHtml = chapter.gate ? (() => {
-        const canExam = unlocked && progress.allDone;
-        const passed = progress.gatePassed;
-        return `<button class="chapter-exam ${passed ? 'passed' : ''}" data-act="open-exam" data-chapter="${chapter.id}" ${canExam ? '' : 'disabled'}>
-          <span class="ce-ico">${App.icon(passed ? 'check' : 'crown', 18)}</span>
-          <span class="ce-body"><span class="ce-title">Экзамен · ${esc(chapter.gate.name)} <b>${chapter.gate.rating}</b></span><span class="ce-sub">${passed ? 'Сдан · можно пересдать' : canExam ? (index === chapters.length - 1 ? 'Победите бота, чтобы завершить курс' : 'Победите бота, чтобы открыть следующую главу') : `Сначала пройдите все уроки главы (${progress.done}/${progress.total})`}</span></span>
-          <span class="ce-state">${passed ? 'Сдано' : canExam ? 'Начать' : App.icon('lock', 14)}</span>
-        </button>`;
-      })() : '';
-      const bonusHtml = chapter.id === 'mastery' && progress.unlocked && progress.gatePassed ? `
-        <div class="bonus-exams">
-          <div class="bonus-label">${App.icon('star', 14)} Бонусные испытания</div>
-          <div class="bonus-row">
-            <button class="bonus-bot" data-act="open-bonus-exam" data-bot="anna"><b>Анна</b><span>1950</span></button>
-            <button class="bonus-bot" data-act="open-bonus-exam" data-bot="alexander"><b>Александр</b><span>2800</span></button>
-          </div>
-        </div>` : '';
-      return `<section class="chapter-card ${unlocked ? '' : 'locked'} ${progress.allDone ? 'done' : ''} ${active ? 'active' : ''}">
-        <div class="chapter-head">
-          <span class="chapter-ico">${App.icon(chapter.icon, 20)}</span>
-          <span class="chapter-title-wrap"><span class="chapter-kicker">Глава ${index + 1} · ${esc(chapter.level)}</span><span class="chapter-title">${esc(chapter.title)}</span></span>
-          <span class="chapter-state">${!unlocked ? App.icon('lock', 14) : progress.gatePassed && progress.allDone ? App.icon('check', 15) : `${progress.done}/${progress.total}`}</span>
+      if (section.complete) {
+        return { icon: 'check', text: 'Глава пройдена. Уроки можно повторять в любое время.' };
+      }
+      if (section.allDone && section.gate && !section.gatePassed) {
+        return { icon: 'crown', text: `Все уроки пройдены. Остался экзамен: ${section.gate.name} (${section.gate.rating}).` };
+      }
+      return { icon: 'bookOpen', text: section.subtitle || 'Доступно с самого начала.' };
+    };
+
+    const nodeHtml = function (node) {
+      const isGate = node.kind === 'gate';
+      const disabled = node.state === 'locked' ? ' disabled' : '';
+      const act = isGate
+        ? `data-act="open-exam" data-chapter="${node.chapterId}"`
+        : `data-act="open-lesson" data-id="${node.id}"`;
+      const main = isGate
+        ? App.icon(node.state === 'passed' ? 'check' : 'crown', 30)
+        : `<img class="lp-piece" src="img/pieces/classic/w${node.piece || 'p'}.png" alt="" draggable="false">`;
+      const badge = isGate
+        ? (node.current || node.state === 'ready' ? App.icon('play', 10) : '')
+        : node.state === 'locked' ? App.icon('lock', 10)
+          : node.current || node.state === 'ready' ? App.icon('play', 10)
+            : node.state === 'done' ? App.icon('check', 11) : '';
+      const label = isGate ? `Экзамен · ${node.name}` : node.title;
+      const cardTitle = isGate ? node.name : node.title;
+      const meta = isGate ? `${node.rating} · победите бота` : `${node.minutes} мин`;
+      const caption = isGate && !node.current
+        ? `<span class="lp-node-caption">${node.state === 'passed' ? 'Сдан' : 'Экзамен'}</span>`
+        : '';
+      const card = node.current ? `<span class="lp-current-card">
+        <small>${isGate ? 'Экзамен' : 'Сейчас'} · ${isGate ? node.rating : node.minutes + ' мин'}</small>
+        <b>${esc(cardTitle)}</b>
+        <em>${isGate ? 'Начать экзамен' : 'Начать урок'} ${App.icon('arrowRight', 12)}</em>
+      </span>` : '';
+      return `<button class="lp-node lp-node-${node.kind} is-${node.state} lane-${node.lane}" style="left:${(node.x / 340 * 100).toFixed(3)}%;top:${node.y}px" ${act}${disabled} aria-label="${esc(node.aria)}">
+        ${node.current ? `<span class="lp-now">${isGate ? 'Экзамен' : 'Сейчас'}</span>` : ''}
+        <span class="lp-node-btn"><span class="lp-node-ico">${main}</span>${badge ? `<span class="lp-node-badge">${badge}</span>` : ''}</span>
+        ${card}
+        <span class="lp-node-tip"><b>${esc(label)}</b><small>${esc(meta)}</small></span>
+        ${caption}
+      </button>`;
+    };
+
+    const banner = function (section) {
+      const pill = !section.unlocked
+        ? `${App.icon('lock', 11)}<span>Закрыта</span>`
+        : section.complete
+          ? `${App.icon('check', 11)}<span>Пройдена</span>`
+          : `<b>${section.lessonsDone}/${section.lessonsTotal}</b>`;
+      const dots = section.nodes.filter((node) => node.kind === 'lesson')
+        .map((node) => `<i class="is-${node.state}"></i>`).join('');
+      return `<div class="lp-banner">
+        <span class="lp-banner-num">${String(section.index + 1).padStart(2, '0')}</span>
+        <div class="lp-banner-copy">
+          <span class="lp-banner-kicker">${esc(section.level)} · ${section.lessonsTotal} уроков</span>
+          <h3>${esc(section.title)}</h3>
+          <div class="lp-dots">${dots}</div>
         </div>
-        <div class="chapter-progress"><i style="width:${progress.total ? Math.round(progress.done / progress.total * 100) : 0}%"></i></div>
-        <div class="chapter-req">${esc(requirement)}</div>
-        <div class="chapter-lessons">${rows}</div>
-        ${gateHtml}
-        ${bonusHtml}
+        <span class="lp-banner-pill">${pill}</span>
+      </div>`;
+    };
+
+    const sectionHtml = model ? model.sections.map(function (section, index) {
+      const req = requirement(section, index);
+      const state = !section.unlocked ? 'is-locked' : section.complete ? 'is-complete' : 'is-open';
+      const art = `<img class="lp-chapter-art" src="img/pieces/classic/w${chapterArt[section.id] || 'p'}.png" alt="" aria-hidden="true" draggable="false">`;
+      const note = `<div class="lp-note ${section.unlocked ? '' : 'is-locked'}">${App.icon(req.icon, 13)}<span>${esc(req.text)}</span></div>`;
+      let body = '';
+      if (!section.unlocked) {
+        body = `<div class="lp-locked-preview">
+          <span class="lp-mini-node">${App.icon('lock', 11)}</span><i></i>
+          <span class="lp-mini-node">${App.icon('lock', 11)}</span><i></i>
+          <span class="lp-mini-node">${App.icon('lock', 11)}</span>
+          <span class="lp-locked-text">${section.lessonsTotal} уроков${section.gate ? ' · экзамен' : ''}</span>
+        </div>`;
+      } else {
+        const nodes = section.nodes.map(nodeHtml).join('');
+        const trail = section.segments.map((segment) => `<path class="lp-seg-base is-${segment.state}" d="${segment.d}"/><path class="lp-seg is-${segment.state}" d="${segment.d}"/>`).join('');
+        const bonus = section.bonus.length ? `<div class="lp-bonus">
+          <span class="lp-bonus-label">${App.icon('star', 13)} Бонусные испытания</span>
+          <div class="lp-bonus-row">${section.bonus.map(function (item) {
+            return `<button class="lp-bonus-node" data-act="open-bonus-exam" data-bot="${item.bot}" aria-label="${esc(item.aria)}">
+              <span class="lp-bonus-ico">${App.icon('star', 22)}</span>
+              <span class="lp-bonus-body"><b>${esc(item.name)}</b><small>${item.rating}</small></span>
+            </button>`;
+          }).join('')}</div>
+        </div>` : '';
+        const doneLine = section.complete && index < model.sections.length - 1
+          ? `<div class="lp-chapter-done">${App.icon('check', 14)}<span>Глава пройдена</span></div>`
+          : '';
+        body = `<div class="lp-track" style="height:${section.height}px">
+          <svg class="lp-trail" viewBox="0 0 340 ${section.height}" preserveAspectRatio="none" aria-hidden="true">${trail}</svg>
+          ${nodes}
+        </div>${bonus}${doneLine}`;
+      }
+      return `<section class="lp-chapter tone-${section.tone} ${state}${section.active ? ' is-active' : ''} ${index % 2 ? 'art-left' : 'art-right'}" data-chapter="${section.id}">
+        ${art}${banner(section)}${note}${body}
       </section>`;
-    }).join('');
+    }).join('<div class="lp-sep" aria-hidden="true"><i></i><span>' + App.icon('chevronDown', 14) + '</span><i></i></div>') : '';
+
+    const finish = model && model.complete ? `<div class="lp-finish">
+      <span class="lp-finish-ico">${App.icon('trophy', 30)}</span>
+      <div class="lp-finish-body"><b>Курс пройден!</b><p>${model.total} уроков и ${model.gatesTotal} экзаменов позади. Впереди — партии, задачи и разбор.</p></div>
+      <button class="btn btn-primary btn-sm" data-act="tab" data-tab="home">Играть</button>
+    </div>` : '';
+
+    const introSegments = model ? model.sections.map(function (section) {
+      return `<span class="lp-progress-seg tone-${section.tone}${section.active ? ' is-active' : ''}${section.complete ? ' is-complete' : ''}" title="Глава ${section.index + 1} · ${esc(section.title)}"><i style="width:${section.pct}%"></i></span>`;
+    }).join('') : '';
+
+    const intro = `<section class="lp-intro">
+      <div class="lp-coach">
+        <span class="lp-coach-av">${App.U.avatarSVG(App.D.AVATARS[8])}</span>
+        <div class="lp-coach-bubble">
+          <span class="lp-coach-kicker">Тренер · курс шахмат</span>
+          <b>${esc(introTitle)}</b>
+          <p>${esc(introText)}</p>
+        </div>
+      </div>
+      <div class="lp-progress">
+        <div class="lp-progress-top"><b>${totals.done}</b><span>/ ${totals.total} уроков</span><em>${pct}%</em></div>
+        <div class="lp-segments">${introSegments}</div>
+        <div class="lp-progress-meta">${totals.gatesPassed} из ${totals.gatesTotal} экзаменов · серия ${streak}</div>
+        ${goMarkup('lp-go lp-intro-go', true)}
+      </div>
+    </section>`;
+
+    const dock = `<div class="lp-dock">${targetAct
+      ? `<button class="lp-dock-btn" ${targetAct}>
+          <span class="lp-dock-ico">${targetPiece ? `<img class="lp-go-piece" src="img/pieces/classic/w${targetPiece}.png" alt="" draggable="false">` : App.icon(targetIcon, 20)}</span>
+          <span class="lp-dock-copy"><small>${target.type === 'gate' ? 'Экзамен' : 'Следующий урок'}</small><b>${esc(targetTitle)}</b></span>
+          <span class="lp-dock-arrow">${App.icon('arrowRight', 18)}</span>
+        </button>`
+      : `<div class="lp-dock-btn is-complete"><span class="lp-dock-ico">${App.icon('trophy', 20)}</span><span class="lp-dock-copy"><small>Курс завершён</small><b>Все главы пройдены</b></span><span class="lp-dock-arrow">${App.icon('check', 18)}</span></div>`}</div>`;
 
     return `
     <div class="page lessons-page">
-      <section class="page-head">${App.U.heroIcon('cap')}<h1>Уроки</h1></section>
-      <div class="card lesson-hero course-hero">
-        <span class="lh-ico">${App.icon('cap', 26)}</span>
-        <span><span class="lh-title">Курс шахмат</span><br><span class="lh-sub">${chapters.length} глав · ${totals.total} уроков · ${chapters.filter((c) => c.gate).length} экзаменов</span></span>
-        <span class="lh-progress"><b>${totals.done}/${totals.total}</b><span>уроков пройдено</span></span>
-      </div>
-      <div class="course-progress"><i style="width:${pct}%"></i><span>${pct}%</span></div>
-      ${targetHtml}
-      <div class="section-head"><h2>Программа</h2><span class="muted tiny">${chapters.length} глав</span></div>
-      <div class="chapter-list">${cards}</div>
+      <section class="page-head">${App.U.heroIcon('cap')}<h1>Уроки</h1><span class="lp-head-pill">${chapters.length} глав</span></section>
+      ${intro}
+      <div class="lp-path">${sectionHtml}${finish}</div>
+      ${dock}
     </div>`;
   };
 
-  App.paintLessonPath = function () { /* chapter UI is rendered in markup */ };
+  App.paintLessonPath = function () { /* the path is rendered in markup; setTab scrolls the current node into view */ };
 
   /* ---------------- MORE ---------------- */
   App.renderMore = function () {
