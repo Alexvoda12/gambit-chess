@@ -265,18 +265,31 @@
       let maxDepth = 0;
       if (!Engine) return this.fail('Разбор недоступен на этом устройстве');
       const engine = new Engine();
+      // Use the shared worker pool when it exists: a browser review runs a
+      // search per position, and doing that on the main thread freezes the UI.
+      const search = (global.GambitEngine && typeof global.GambitEngine.search === 'function')
+        ? global.GambitEngine.search
+        : null;
       this.progress = { done: 0, total: queue.length, depth: 0, targetDepth: preset.depth };
       this.onProgress(this.progress);
       for (let i = 0; i < queue.length; i++) {
         if (this.cancelled) return this.finish(true);
         const pos = queue[i];
         let res = null;
-        try { res = engine.findBestMove(pos.fen, 2800, { deterministic: true, time: 140 }); } catch (e) {}
-        if (res && res.move) {
-          let uci = res.move.uci;
-          if (!uci) {
-            try { uci = new C.Chess(pos.fen).uci(res.move); } catch (e) {}
-          }
+        if (search) {
+          const job = search(pos.fen, 2800, { deterministic: true, time: 140 });
+          this.searchJob = job;
+          try { res = await job.promise; } catch (e) { res = null; }
+          if (this.searchJob === job) this.searchJob = null;
+        } else {
+          try { res = engine.findBestMove(pos.fen, 2800, { deterministic: true, time: 140 }); } catch (e) {}
+        }
+        let uci = res && res.uci ? res.uci : '';
+        if (!uci && res && res.move && res.move.uci) uci = res.move.uci;
+        if (!uci && res && res.move) {
+          try { uci = new C.Chess(pos.fen).uci(res.move); } catch (e) {}
+        }
+        if (uci) {
           this.results.set(pos.ply, {
             ply: pos.ply,
             bestMove: uci,
@@ -319,6 +332,10 @@
     cancel() {
       if (this.finished || this.cancelled) return;
       this.cancelled = true;
+      if (this.searchJob) {
+        try { this.searchJob.cancel(); } catch (e) {}
+        this.searchJob = null;
+      }
       Native.cancel(this.requestId);
       clearTimeout(this.cancelTimer);
       this.cancelTimer = setTimeout(() => { if (!this.finished) this.finish(true); }, 1800);

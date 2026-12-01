@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.3.6-81b64c?style=flat-square" alt="Version 1.3.6">
+  <img src="https://img.shields.io/badge/version-1.3.7-81b64c?style=flat-square" alt="Version 1.3.7">
   <img src="https://img.shields.io/badge/versionCode-51-4aa8df?style=flat-square" alt="versionCode 51">
   <img src="https://img.shields.io/badge/Android-6.0%2B-3ddc84?style=flat-square" alt="Android 6.0+">
   <img src="https://img.shields.io/badge/play-offline-ff6b6b?style=flat-square" alt="Offline">
@@ -68,6 +68,9 @@ board-left / panel-right.
   best-move arrows, an evaluation graph and key moments. Finished games are reviewed
   automatically when opened.
 - **Country picker**: 197 countries and territories with searchable names and flags.
+- **Responsive engine**: bot replies, analysis arrows and browser review run in Web
+  Workers, so the menu, pause and navigation stay instant even while the 2800 bot
+  spends its full 2.2 s thinking.
 - **Board themes**: green, wood, blue, lavender, night, maple, plus a dark board
   (`#131f24` / `#23353b`) and a light board (`#ffffff` / `#f2f4f5`). The two new
   boards swap the classic yellow last-move/hint tint for a cool blue accent so it
@@ -187,6 +190,7 @@ Main suites:
 | Suite | What it covers |
 | --- | --- |
 | `engine-test.js` | chess rules, PGN, Stockfish bridge |
+| `bot-engine-queue-test.js` | bot searches run off the UI thread, pausing cancels them |
 | `storage-test.js` | save/migration of games, settings and progress |
 | `lesson-course-test.js` | 55 lessons, 9 exams, gating |
 | `review-browser-test.js` | browser fallback game review |
@@ -229,7 +233,7 @@ gambit-chess/
 
 ## Version
 
-Current release: **1.3.6** (`versionCode 51`), package `com.gambit.chess`.
+Current release: **1.3.7** (`versionCode 52`), package `com.gambit.chess`.
 
 <p align="left">
   <img src="docs/screenshots/icon.png" alt="Gambit app icon" width="88">

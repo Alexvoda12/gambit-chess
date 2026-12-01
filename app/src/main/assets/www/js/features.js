@@ -348,6 +348,7 @@
       this.pauseDepth = 0;
       this.token = 0;
       this.botTimer = 0;
+      this.botSearch = null;
       this.active = true;
       this.clockStarted = false;
       this.lastTick = performance.now();
@@ -614,6 +615,7 @@
       this.active = false;
       this.token++;
       this.clearBotTimer();
+      this.cancelBotSearch();
       this.cancelHint();
       if (this.hintTimer) { clearTimeout(this.hintTimer); this.hintTimer = null; }
       this.crownFxTimers.forEach((t) => clearTimeout(t));
@@ -629,6 +631,7 @@
       this.active = false;
       this.token++;
       this.clearBotTimer();
+      this.cancelBotSearch();
       this.cancelHint();
       if (this.screen && !this.screen.el.dataset.closed) this.screen.close(immediate);
       if (App.ui.gameScreen === this) App.ui.gameScreen = null;
@@ -1217,6 +1220,7 @@
       // already queued.
       this.token++;
       this.clearBotTimer();
+      this.cancelBotSearch();
       this.thinking = false;
       this.paused = true;
       this.lastTick = performance.now();
@@ -1265,6 +1269,38 @@
       if (!this.botTimer) return;
       clearTimeout(this.botTimer);
       this.botTimer = 0;
+    }
+
+    // A running search lives in a worker; cancelling it is instant, so pause,
+    // the end of the game and leaving the screen drop the reply immediately.
+    cancelBotSearch() {
+      if (!this.botSearch) return;
+      const job = this.botSearch;
+      this.botSearch = null;
+      try { job.cancel(); } catch (e) {}
+    }
+
+    // Run a search off the main thread. The UI stays responsive while the
+    // engine thinks, which matters on the strongest levels (up to 2.2 s).
+    engineJob(fen, rating, opts) {
+      if (global.GambitEngine) return global.GambitEngine.search(fen, rating, opts);
+      // Tests and exotic environments load features.js without the worker
+      // client; keep the old synchronous behaviour there.
+      const job = { cancelled: false };
+      const promise = new Promise((resolve) => {
+        setTimeout(() => {
+          if (job.cancelled) return;
+          let found = null;
+          try { found = new C.Engine().findBestMove(fen, rating, opts); } catch (e) {}
+          if (!found || !found.move) { resolve(null); return; }
+          const move = found.move;
+          const from = C.util.squareName(move.from);
+          const to = C.util.squareName(move.to);
+          const promotion = move.promotion ? 'pnbrqk'[(move.promotion & 7) - 1] : '';
+          resolve({ uci: from + to + promotion, from, to, promotion, score: found.score, depth: found.depth });
+        }, 0);
+      });
+      return { promise, cancel() { job.cancelled = true; } };
     }
 
     pauseLayer() {
@@ -1316,19 +1352,26 @@
           this.renderStatus();
           return;
         }
-        let result = null;
-        try { result = new C.Engine().findBestMove(fen, rating, { time: think }); }
-        catch (e) { console.warn('engine', e); }
-        if (token !== this.token || this.over || !this.active || this.paused || this.pauseDepth > 0) return;
-        this.thinking = false;
-        if (!result || !result.move) {
-          this.checkGameOver();
-          this.renderAll(false);
-          return;
-        }
-        const m = result.move;
-        const uci = C.util.squareName(m.from) + C.util.squareName(m.to) + (m.promotion ? 'pnbrqk'[(m.promotion & 7) - 1] : '');
-        this.makeMove(uci);
+        const job = this.engineJob(fen, rating, { time: think });
+        this.botSearch = job;
+        const finish = (result) => {
+          if (this.botSearch === job) this.botSearch = null;
+          if (token !== this.token || this.over || !this.active || this.paused || this.pauseDepth > 0) return;
+          if (!this.screen || this.screen.el.dataset.closed) return;
+          this.thinking = false;
+          if (!result || !result.uci) {
+            // A failed search must not leave the bot's turn hanging.
+            if (this.checkGameOver()) return;
+            const legal = this.game.moves();
+            if (legal.length) this.makeMove(legal[Math.floor(Math.random() * legal.length)]);
+            else this.renderAll(false);
+            return;
+          }
+          this.makeMove(result.uci);
+        };
+        // A rejected search (engine error, or a cancelled worker) still has to
+        // release the board, otherwise the bot's turn never ends.
+        job.promise.then(finish, () => finish(null));
       }, 280 + Math.floor(Math.random() * 220));
     }
 
@@ -1720,6 +1763,7 @@
       this.thinking = false;
       this.token++;
       this.clearBotTimer();
+      this.cancelBotSearch();
       this.paused = true;
       this.pendingPromo = null;
       this.selected = null;
@@ -2245,6 +2289,8 @@
     let threatOn = App.state.settings.analysisThreatArrows !== false;
     let bestArrow = null;
     let bestArrowPly = -1;
+    let arrowJob = null;
+    let arrowRequest = 0;
     let evalValue = 0;
     let selected = null;
     let board = null;
@@ -2446,7 +2492,18 @@
       return reviewed && reviewed.bestMoveAt ? reviewed.bestMoveAt(ply) : null;
     }
 
+    function cancelArrowJob() {
+      arrowRequest++;
+      if (!arrowJob) return;
+      const job = arrowJob;
+      arrowJob = null;
+      try { job.cancel(); } catch (e) {}
+    }
+
     function refreshArrow(allowEngine) {
+      // Every navigation invalidates the previous suggestion: the search may
+      // still be running, and its answer belongs to another position now.
+      cancelArrowJob();
       if (!arrowOn) {
         bestArrow = null;
         bestArrowPly = -1;
@@ -2461,11 +2518,30 @@
         return;
       }
       if (!allowEngine || !positions[ply]) return;
-      const res = new C.Engine().findBestMove(positions[ply].fen, 2600, { time: 260 });
-      if (res && res.move) {
-        bestArrow = { from: sqName(res.move.from), to: sqName(res.move.to), color: App.arrowColor('best') };
-        bestArrowPly = ply;
+      const targetPly = ply;
+      const fen = positions[ply].fen;
+      if (!global.GambitEngine) {
+        // Tests and environments without the worker client.
+        const res = new C.Engine().findBestMove(fen, 2600, { time: 260 });
+        if (res && res.move) {
+          bestArrow = { from: sqName(res.move.from), to: sqName(res.move.to), color: App.arrowColor('best') };
+          bestArrowPly = targetPly;
+        }
+        return;
       }
+      const req = arrowRequest;
+      const job = global.GambitEngine.search(fen, 2600, { time: 260 });
+      arrowJob = job;
+      job.promise.then((res) => {
+        if (arrowJob === job) arrowJob = null;
+        if (req !== arrowRequest || !screen || screen.el.dataset.closed) return;
+        if (targetPly !== ply || !res || !res.from) return;
+        const rc = global.ChessyReview && global.ChessyReview._current;
+        if (rc && rc.running) return;
+        bestArrow = { from: res.from, to: res.to, color: App.arrowColor('best') };
+        bestArrowPly = targetPly;
+        update({ boardOnly: true });
+      }).catch(() => {});
     }
 
     function syncArrowSettings() {
@@ -2475,6 +2551,7 @@
         const rc = global.ChessyReview && global.ChessyReview._current;
         refreshArrow(!(rc && rc.running));
       } else {
+        cancelArrowJob();
         bestArrow = null;
         bestArrowPly = -1;
       }
@@ -2679,6 +2756,7 @@
         }, 300);
       },
       onClose: () => {
+        cancelArrowJob();
         try { if (controller && controller.cancel) controller.cancel(); } catch (e) {}
         if (global.ChessyReview && global.ChessyReview._current === controller) global.ChessyReview._current = null;
         if (App._analysis && App._analysis.screen === screen) App._analysis = null;
