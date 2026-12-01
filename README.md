@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.3.8-81b64c?style=flat-square" alt="Version 1.3.8">
+  <img src="https://img.shields.io/badge/version-1.3.9-81b64c?style=flat-square" alt="Version 1.3.9">
   <img src="https://img.shields.io/badge/versionCode-51-4aa8df?style=flat-square" alt="versionCode 51">
   <img src="https://img.shields.io/badge/Android-6.0%2B-3ddc84?style=flat-square" alt="Android 6.0+">
   <img src="https://img.shields.io/badge/play-offline-ff6b6b?style=flat-square" alt="Offline">
@@ -192,6 +192,7 @@ Main suites:
 | `engine-test.js` | chess rules, PGN, Stockfish bridge |
 | `bot-engine-queue-test.js` | bot searches run off the UI thread, pausing cancels them |
 | `captures-test.js` | captured pieces and material advantage after promotions |
+| `puzzle-hint-test.js` | hint arrow is cleared by the solving move |
 | `storage-test.js` | save/migration of games, settings and progress |
 | `lesson-course-test.js` | 55 lessons, 9 exams, gating |
 | `review-browser-test.js` | browser fallback game review |
@@ -234,7 +235,7 @@ gambit-chess/
 
 ## Version
 
-Current release: **1.3.8** (`versionCode 53`), package `com.gambit.chess`.
+Current release: **1.3.9** (`versionCode 54`), package `com.gambit.chess`.
 
 <p align="left">
   <img src="docs/screenshots/icon.png" alt="Gambit app icon" width="88">

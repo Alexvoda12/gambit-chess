@@ -2840,6 +2840,7 @@
       this.solved = false;
       this.errors = 0;
       this.usedHint = false;
+      this.hintArrow = null;
       this.ply = 0;
       this.busy = false;
       this.game = null;
@@ -2860,6 +2861,7 @@
       this.solved = false;
       this.errors = 0;
       this.usedHint = false;
+      this.hintArrow = null;
       this.busy = false;
       this.feedback = { type: 'info', title: 'Найдите лучший ход', sub: this.puzzle.tag || 'Задача' };
       const already = !!(App.state.stats.puzzleDone && App.state.stats.puzzleDone[this.puzzle.id]);
@@ -2952,8 +2954,8 @@
         legal: this.selected ? this.game.moves({ square: this.selected, verbose: true }) : [],
         lastMove: this.lastMove || null,
         check: checkSq,
-        hint: this.hint || null,
-        arrows: this.hint ? [{ from: this.hint.from, to: this.hint.to, color: App.arrowColor('hint') }] : [],
+        hint: this.hintArrow || null,
+        arrows: this.hintArrow ? [{ from: this.hintArrow.from, to: this.hintArrow.to, color: App.arrowColor('hint') }] : [],
         animate: !!animate,
         preservePieces: !!animate,
         onSelect: (sq) => {
@@ -3080,6 +3082,9 @@
       if (!m) { this.busy = false; return; }
       this.lastMove = m;
       this.ply++;
+      // The hint was for the move just played; a multi-move puzzle would keep
+      // an arrow pointing at it through the opponent's reply.
+      this.hintArrow = null;
       this.sound(m.captured ? 'capture' : 'move');
       if (m.checkmate) this.sound('check');
       App.haptic(10);
@@ -3139,7 +3144,7 @@
       this.usedHint = true;
       const exp = this.currentExpected();
       if (!exp) return;
-      this.hint = { from: exp.slice(0, 2), to: exp.slice(2, 4) };
+      this.hintArrow = { from: exp.slice(0, 2), to: exp.slice(2, 4) };
       this.selected = null;
       this.refreshBoard(false);
       this.setFeedback('warn', 'Подсказка', 'Начните с хода ' + (this.expectedSan() || exp));
@@ -3157,7 +3162,7 @@
       this.usedHint = false;
       this.selected = null;
       this.lastMove = null;
-      this.hint = null;
+      this.hintArrow = null;
       this.setFeedback('info', 'Найдите лучший ход', this.puzzle.tag || 'Задача');
       this.refreshBoard(false);
       const btn = $('#puzzleNextBtn', this.screen.el);
@@ -3169,7 +3174,7 @@
       if (this.solved) return;
       this.solved = true;
       this.busy = false;
-      this.hint = null;
+      this.hintArrow = null;
       this.refreshBoard(false);
       const btn = this.screen && $('#puzzleNextBtn', this.screen.el);
       if (btn) btn.disabled = false;
