@@ -29,11 +29,13 @@
   function onBoard(square) { return (square & 0x88) === 0; }
   function squareName(square) { return FILES[fileOf(square)] + (8 - rowOf(square)); }
   function parseSquare(name) {
-    if (typeof name !== 'string' || name.length < 2) return -1;
+    if (typeof name !== 'string' || name.length !== 2) return -1;
     const f = FILES.indexOf(name[0]);
-    const r = 8 - parseInt(name[1], 10);
-    if (f < 0 || r < 0 || r > 7) return -1;
-    return sq(f, r);
+    // Validate the rank character directly: parseInt('x') is NaN, and NaN
+    // passes every < / > check, so a non-digit rank used to leak NaN.
+    const digit = name.charCodeAt(1) - 48; // '1' -> 1 ... '8' -> 8
+    if (f < 0 || digit < 1 || digit > 8) return -1;
+    return sq(f, 8 - digit);
   }
   function mirror(square) { return sq(fileOf(square), 7 - rowOf(square)); }
 
