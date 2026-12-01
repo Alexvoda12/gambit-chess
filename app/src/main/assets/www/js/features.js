@@ -2862,6 +2862,11 @@
       this.errors = 0;
       this.usedHint = false;
       this.hintArrow = null;
+      // A new puzzle starts from its own position: never keep the last-move
+      // highlight, selection or pending promotion from the previous one.
+      this.selected = null;
+      this.lastMove = null;
+      this.pendingPromo = null;
       this.busy = false;
       this.feedback = { type: 'info', title: 'Найдите лучший ход', sub: this.puzzle.tag || 'Задача' };
       const already = !!(App.state.stats.puzzleDone && App.state.stats.puzzleDone[this.puzzle.id]);
