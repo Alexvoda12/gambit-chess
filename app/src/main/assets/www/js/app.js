@@ -3,7 +3,7 @@
   'use strict';
   const App = {
     KEY: 'gambit_state_v2',
-    version: '1.3.18',
+    version: '1.3.19',
     U: global.GambitUI,
     D: global.GambitData,
     C: global.ChessEngine,
@@ -1202,20 +1202,6 @@
     const savedFriendly = saved ? App.isBranchGame(saved) : false;
     const solved = Object.values(s.stats.puzzleDone || {}).filter(Boolean).length;
     const totalPuzzles = App.D.PUZZLES.length;
-    const botCard = (raw) => {
-      const b = raw.isProcessor ? App.D.getBot('processor', s.prefs.processorRating) : raw;
-      const crownHtml = App.crownsHTML(App.botCrowns(b.id));
-      const sub = b.isProcessor
-        ? `${App.icon('cpu', 11)} <span>${b.rating}</span>`
-        : `<span>${b.rating}</span> ${App.flag(b.country, 12)}`;
-      return `
-      <button class="bot-mini ${b.id === bot.id ? 'selected' : ''}" data-act="select-bot" data-id="${b.id}">
-        <span class="bot-mini-av">${App.botAvatar(b)}</span>
-        <span class="bm-name">${esc(b.name)}</span>
-        <span class="bm-rating">${sub}</span>
-        <span class="bm-crowns">${crownHtml}</span>
-      </button>`;
-    };
     return `
     <div class="page home-page">
       <div class="home-col-left">
@@ -1240,11 +1226,6 @@
       </div>
 
       <div class="home-history">${App.renderSavedGames()}</div>
-
-      <div class="home-opponents">
-        <div class="section-head"><h2>Соперники</h2><button class="link" data-act="pick-bot">Выбрать ${App.icon('chevron', 12)}</button></div>
-        <div class="bot-scroller">${App.D.BOTS.map(botCard).join('')}</div>
-      </div>
       </div>
 
       <div class="home-group home-play-group">
@@ -1304,18 +1285,6 @@
     if (ctaSub) ctaSub.textContent = tc.minutes ? tc.label : 'без часов';
     home.querySelectorAll('.color-opt').forEach((el) => {
       el.classList.toggle('selected', el.dataset.color === s.prefs.color);
-    });
-    home.querySelectorAll('.bot-mini').forEach((el) => {
-      const b = App.D.getBot(el.dataset.id, s.prefs.processorRating);
-      el.classList.toggle('selected', b.id === bot.id);
-      const ratingEl = el.querySelector('.bm-rating');
-      if (ratingEl) {
-        ratingEl.innerHTML = b.isProcessor
-          ? `${App.icon('cpu', 11)} <span>${b.rating}</span>`
-          : `<span>${b.rating}</span> ${App.flag(b.country, 12)}`;
-      }
-      const crownEl = el.querySelector('.bm-crowns');
-      if (crownEl) crownEl.innerHTML = App.crownsHTML(App.botCrowns(b.id));
     });
     const hero = home.querySelector('.home-hero');
     if (!hero) return;
@@ -2534,19 +2503,6 @@
         break;
       case 'pick-bot':
         App.click(); App.openBotPicker(); break;
-      case 'select-bot': {
-        const id = el.dataset.id;
-        if (id === 'processor') {
-          App.state.prefs.botId = 'processor';
-          App.state.prefs.botRating = App.D.normalizeCpuRating(App.state.prefs.processorRating);
-        } else {
-          const b = App.D.BOTS.find((x) => x.id === id);
-          if (b) { App.state.prefs.botId = b.id; App.state.prefs.botRating = b.rating; }
-        }
-        App.save(); App.click();
-        App.paintHomeChoices();
-        break;
-      }
       case 'set-time':
         App.state.prefs.timeControl = el.dataset.id; App.save(); App.click();
         App.paintHomeChoices();

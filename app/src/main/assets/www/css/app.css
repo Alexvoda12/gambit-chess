@@ -374,14 +374,6 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .quick-card .qc-icon { width: 32px; height: 32px; flex: 0 0 auto; display: grid; place-items: center; color: var(--green-text); }
 .quick-card .qc-icon svg { width: 28px; height: 28px; }
 
-.bot-scroller { display: flex; gap: 9px; overflow-x: auto; padding: 2px 16px 4px 0; margin-right: -16px; scroll-snap-type: x mandatory; }
-.bot-mini { flex: 0 0 92px; scroll-snap-align: start; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
-.bot-mini .bot-mini-av { width: 100%; aspect-ratio: 4 / 5; border-radius: 10px; overflow: hidden; background: radial-gradient(120% 110% at 50% 18%, var(--hero-a) 0%, var(--hero-b) 62%, var(--hero-c) 100%); }
-.bot-mini .bot-mini-av svg, .bot-mini .bot-mini-av .avatar-img { width: 100%; height: 100%; }
-.bot-mini .bm-name { font-size: 11.5px; font-weight: 700; }
-.bot-mini .bm-rating { font-size: 10px; color: var(--muted); display: flex; align-items: center; gap: 3px; min-height: 13px; }
-.bot-mini .bm-crowns { min-height: 13px; display: flex; align-items: center; justify-content: center; }
-.bot-mini.selected { border-color: rgba(129, 182, 76, .5); background: linear-gradient(160deg, rgba(129, 182, 76, .13), var(--surface)); }
 .home-footer-tip { display: flex; gap: 10px; align-items: flex-start; margin-top: 18px; padding: 12px; border-radius: 13px; background: rgba(var(--wash-rgb), .035); border: 1px solid var(--line); color: var(--muted); font-size: 11.5px; line-height: 1.45; }
 .home-footer-tip svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--green-text); margin-top: 1px; }
 
@@ -1526,8 +1518,6 @@ img.piece-svg { display: block; object-fit: contain; user-select: none; -webkit-
   .cat-grid { grid-template-columns: repeat(3, 1fr); }
   .avatar-grid { grid-template-columns: repeat(8, 1fr); }
   .country-grid { grid-template-columns: repeat(3, 1fr); max-height: 240px; }
-  .bot-scroller { flex-wrap: wrap; overflow-x: visible; margin-right: 0; padding-right: 0; }
-  .bot-mini { flex: 0 0 calc(25% - 7px); }
   .lesson-content { max-width: 760px; margin-left: auto; margin-right: auto; }
 }
 
@@ -1538,7 +1528,6 @@ img.piece-svg { display: block; object-fit: contain; user-select: none; -webkit-
   .view { max-width: 920px; }
   .screen { max-width: 1000px; }
   .sheet { max-width: 680px; }
-  .bot-mini { flex: 0 0 calc(16.666% - 8px); }
 }
 
 /* Tall tablets/desktop in portrait: keep the board inside the viewport. */
@@ -1573,7 +1562,6 @@ img.piece-svg { display: block; object-fit: contain; user-select: none; -webkit-
 .home-page .home-puzzle-group { order: 1; }
 .home-page .home-play-group { order: 2; }
 .home-page .home-history { order: 3; }
-.home-page .home-opponents { order: 4; }
 
 /* ================= DESKTOP / TABLET SHELL ================= */
 .topbar-brand { display: none; }
@@ -1659,26 +1647,16 @@ img.piece-svg { display: block; object-fit: contain; user-select: none; -webkit-
   .home-page {
     display: grid;
     grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
-    grid-template-rows: auto auto auto;
+    grid-template-rows: auto auto;
     gap: 16px 18px;
     align-items: start;
   }
   .home-page .home-puzzle-group { grid-column: 2; grid-row: 1; }
   .home-page .home-play-group { grid-column: 1; grid-row: 1 / span 2; }
   .home-page .home-history { grid-column: 2; grid-row: 2; min-width: 0; }
-  .home-page .home-opponents { grid-column: 1 / -1; grid-row: 3; }
   .home-page .home-puzzle-panel { margin-top: 0; }
   .home-page .home-puzzle-group .continue-card { margin-bottom: 0; }
   .home-page .home-play-group .quick-grid { margin-top: 10px; }
-  .home-page .home-opponents .bot-scroller {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-    gap: 10px;
-    overflow: visible;
-    margin: 0;
-    padding: 0;
-  }
-  .home-page .home-opponents .bot-mini { flex: none; width: auto; }
 
   /* Reading pages keep a comfortable measure instead of stretching edge to edge. */
   .view > .page:not(.home-page) { max-width: 920px; margin: 0 auto; }
@@ -1708,15 +1686,6 @@ img.piece-svg { display: block; object-fit: contain; user-select: none; -webkit-
   }
   .home-page .home-col-left { display: block; grid-column: 1; grid-row: 1; min-width: 0; }
   .home-page .home-play-group { grid-column: 2; grid-row: 1; }
-  .home-page .home-opponents .bot-scroller {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-    gap: 8px;
-    overflow: visible;
-    margin: 0;
-    padding: 0;
-  }
-  .home-page .home-opponents .bot-mini { flex: none; width: auto; }
   .home-page .home-hero { padding: 10px; }
   .home-page .home-hero .row { margin-bottom: 4px !important; }
   .home-page .home-hero .row .mini-label { display: none; }

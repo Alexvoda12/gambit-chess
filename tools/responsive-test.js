@@ -44,7 +44,7 @@ check('desktop screen content is capped and centered', /\.screen > \.screen-body
 check('desktop content stays centered on ultra-wide screens', /\.view\s*\{[^}]*max-width:\s*1360px[^}]*margin:\s*0 auto/.test(css));
 check('page background matches the app edge', /--bg-outer:\s*#201f1c/.test(css) && /body\s*\{[^}]*background:\s*var\(--bg-outer\)/.test(css));
 check('home dashboard has two columns', /\.home-page\s*\{[^}]*grid-template-columns:\s*minmax\(300px, 360px\) minmax\(0, 1fr\)/.test(css));
-check('home opponents wrap into a grid', /\.home-opponents \.bot-scroller\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fill/.test(css));
+check('home has no opponent carousel', !/home-opponents/.test(app) && !/\.bot-mini/.test(css));
 check('mobile home keeps one ordered column', /\.home-page \{ display: flex; flex-direction: column; \}/.test(css) && /\.home-page > \.home-col-left \{ display: contents; \}/.test(css));
 check('landscape home has a play column on the right', /\.home-page \{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) minmax\(290px, 40%\)/.test(landscapePhone) && /\.home-play-group \{ grid-column: 2/.test(landscapePhone));
 check('landscape home feeds the left column in one stack', /\.home-col-left \{ display: block; grid-column: 1/.test(landscapePhone));

@@ -88,7 +88,7 @@
     // Local WebView/file assets are packaged with the APK and must keep a clean
     // path; only the web build needs a query to defeat a stale browser cache.
     if (global.GambitNative || (typeof location !== 'undefined' && location.protocol === 'file:')) return path;
-    const version = (global.App && global.App.version) || '1.3.18';
+    const version = (global.App && global.App.version) || '1.3.19';
     return path + (path.indexOf('?') === -1 ? '?' : '&') + 'v=' + encodeURIComponent(version);
   }
 
