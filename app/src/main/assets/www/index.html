@@ -6,6 +6,17 @@
   <meta name="theme-color" content="#1d1c19">
   <meta name="color-scheme" content="dark">
   <title>Gambit — шахматы офлайн</title>
+  <script>
+    // Deep links such as /lessons/pawn-1 must load css/js from the site root.
+    // The APK runs from file:// and keeps its relative paths untouched.
+    (function () {
+      if (!/^https?:$/.test(location.protocol)) return;
+      if (window.GambitNative || location.hostname === 'app.gambit.local') return;
+      var base = document.createElement('base');
+      base.href = '/';
+      document.head.appendChild(base);
+    })();
+  </script>
   <link rel="icon" type="image/png" sizes="48x48" href="favicon.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
@@ -18,7 +29,7 @@
       if (savedTheme) document.documentElement.setAttribute('data-app-theme', savedTheme);
     } catch (e) { /* first run */ }
   </script>
-  <link rel="stylesheet" href="css/app.css?v=20261202c">
+  <link rel="stylesheet" href="css/app.css?v=20261202d">
 </head>
 <body>
   <div id="app">
@@ -50,18 +61,19 @@
     </div>
   </div>
 
-  <script src="js/engine.js?v=20261202c"></script>
-  <script src="js/analysis-arrows.js?v=20261202c"></script>
-  <script src="js/ui.js?v=20261202c"></script>
-  <script src="js/lessons-data.js?v=20261202c"></script>
-  <script src="js/data.js?v=20261202c"></script>
-  <script src="js/lesson-path.js?v=20261202c"></script>
-  <script src="js/sound.js?v=20261202c"></script>
-  <script src="js/board.js?v=20261202c"></script>
-  <script src="js/app.js?v=20261202c"></script>
-  <script src="js/engine-client.js?v=20261202c"></script>
-  <script src="js/features.js?v=20261202c"></script>
-  <script src="js/review-core.js?v=20261202c"></script>
-  <script src="js/review.js?v=20261202c"></script>
+  <script src="js/engine.js?v=20261202d"></script>
+  <script src="js/analysis-arrows.js?v=20261202d"></script>
+  <script src="js/ui.js?v=20261202d"></script>
+  <script src="js/lessons-data.js?v=20261202d"></script>
+  <script src="js/data.js?v=20261202d"></script>
+  <script src="js/lesson-path.js?v=20261202d"></script>
+  <script src="js/sound.js?v=20261202d"></script>
+  <script src="js/board.js?v=20261202d"></script>
+  <script src="js/routes.js?v=20261202d"></script>
+  <script src="js/app.js?v=20261202d"></script>
+  <script src="js/engine-client.js?v=20261202d"></script>
+  <script src="js/features.js?v=20261202d"></script>
+  <script src="js/review-core.js?v=20261202d"></script>
+  <script src="js/review.js?v=20261202d"></script>
 </body>
 </html>

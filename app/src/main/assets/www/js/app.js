@@ -3,13 +3,14 @@
   'use strict';
   const App = {
     KEY: 'gambit_state_v2',
-    version: '1.3.19',
+    version: '1.3.20',
     U: global.GambitUI,
     D: global.GambitData,
     C: global.ChessEngine,
     Board: global.GambitBoard,
     sound: global.GambitSound,
     state: null,
+    _routeApplying: false,
     ui: { tab: 'home', screens: [], layers: [], game: null, booted: false, botPickerDraft: null, homeStamp: 0 }
   };
   global.App = App;
@@ -1075,10 +1076,97 @@
       </button>`).join('');
   };
 
+  /* ---------------- ROUTES ---------------- */
+  // The browser build exposes stable URLs. The APK stays on file:// and uses
+  // the same navigation without touching history.
+  App.webRoutes = function () {
+    return typeof location !== 'undefined'
+      && /^https?:$/.test(location.protocol)
+      // The APK serves assets from its own https origin and exposes a bridge.
+      // It keeps relative paths and the native back button, not web history.
+      && !global.GambitNative
+      && location.hostname !== 'app.gambit.local'
+      && typeof history !== 'undefined'
+      && !!history.pushState;
+  };
+
+  App.routePath = function (path, replace) {
+    if (!App.webRoutes()) return;
+    try {
+      const url = new URL(path, location.href);
+      const next = url.pathname + url.search;
+      const current = location.pathname + location.search;
+      if (next === current) return;
+      history[replace ? 'replaceState' : 'pushState']({ gambitRoute: next }, '', next);
+    } catch (e) { /* file:// or a blocked history call */ }
+  };
+
+  App.tabRoutePath = function (tab) {
+    return global.GambitRoutes ? global.GambitRoutes.tabPath(tab) : '/home';
+  };
+
+  App.gameRoutePath = function (id) {
+    return global.GambitRoutes ? global.GambitRoutes.gamePath(id) : '/game/' + encodeURIComponent(String(id));
+  };
+
+  App.taskRoutePath = function (category) {
+    return global.GambitRoutes ? global.GambitRoutes.taskPath(category) : '/tasks/' + encodeURIComponent(String(category));
+  };
+
+  App.lessonRoutePath = function (id) {
+    return global.GambitRoutes ? global.GambitRoutes.lessonPath(id) : '/lessons/' + encodeURIComponent(String(id));
+  };
+
+  App.parseRoute = function (path) {
+    if (global.GambitRoutes) {
+      return global.GambitRoutes.parse(path || (typeof location !== 'undefined' ? location.pathname : '/home'));
+    }
+    return { tab: 'home' };
+  };
+
+  App.applyRoute = function (route, opts) {
+    route = route || App.parseRoute();
+    App._routeApplying = true;
+    try {
+      // Browser history is the source of truth when it changes. Drop any
+      // sheet or full-screen view first, then mount the route's destination.
+      while (App.ui.layers.length) {
+        const layer = App.ui.layers[App.ui.layers.length - 1];
+        try { layer.close(true); } catch (e) { App.ui.layers.pop(); }
+      }
+      App.ui.screens.slice().reverse().forEach((screen) => {
+        try { screen.close(true); } catch (e) { /* already detached */ }
+      });
+
+      App.setTab(route.tab || 'home', { fromRoute: true });
+
+      if (route.lesson) {
+        const lesson = App.openLesson(route.lesson, 0, { fromRoute: true });
+        if (!lesson) App.routePath('/lessons', true);
+      } else if (route.daily) {
+        const daily = App.openDailyPuzzle({ fromRoute: true });
+        if (!daily) App.routePath('/tasks', true);
+      } else if (route.category) {
+        const category = App.openPuzzleCategory(route.category, { fromRoute: true });
+        if (!category) App.routePath('/tasks', true);
+      } else if (route.game && App.openGameRoute) {
+        const game = App.openGameRoute(route.game, { fromRoute: true });
+        if (!game) App.routePath('/home', true);
+      }
+
+      if (route.root || route.unknown) App.routePath('/home', true);
+    } finally {
+      App._routeApplying = false;
+    }
+  };
+
   App.setTab = function (tab, opts) {
     if (!['home', 'puzzles', 'lessons', 'more'].includes(tab)) tab = 'home';
     const keepScroll = !!(opts && opts.keepScroll);
     App.ui.tab = tab;
+    if (!(opts && opts.fromRoute) && !App._routeApplying) {
+      App.routePath(App.tabRoutePath(tab), !!(opts && opts.replaceUrl));
+    }
     if (tab === 'home') App.ui.homeStamp++;
     App.updateChrome();
     const view = $('#view');
@@ -1757,6 +1845,11 @@
           if (App._lesson === lesson) App._lesson = null;
           if (App.ui.activeLesson === lesson) App.ui.activeLesson = null;
         });
+        if (App.ui.activePuzzle && App.ui.activePuzzle.screen === handle) {
+          App.ui.activePuzzle.active = false;
+          App.ui.activePuzzle.screen = null;
+          App.ui.activePuzzle = null;
+        }
         const idx = App.ui.screens.indexOf(handle);
         if (idx >= 0) App.ui.screens.splice(idx, 1);
         if (immediate) el.remove();
@@ -1765,6 +1858,7 @@
           setTimeout(() => el.remove(), 220);
         }
         if (!App.ui.screens.length) {
+          if (!App._routeApplying) App.routePath(App.tabRoutePath(App.ui.tab), true);
           // The tab underneath stays mounted while a game/analysis screen is
           // open. Refresh it after the last screen closes, otherwise Home can
           // keep a stale "Партия не закончена" card for a game that has just
@@ -2640,6 +2734,13 @@
     else if (e.key === 'End') { App._analysis.goTo(App._analysis.positions.length - 1); e.preventDefault(); }
   });
 
+  if (App.webRoutes() && typeof window !== 'undefined') {
+    window.addEventListener('popstate', () => {
+      if (!App.ui.booted) return;
+      App.applyRoute(App.parseRoute(), { fromHistory: true });
+    });
+  }
+
   /* ---------------- INIT ---------------- */
   App.init = function () {
     if (App.ui.booted) return;
@@ -2656,7 +2757,7 @@
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && App.state) App.refreshDay();
     });
-    App.setTab('home');
+    App.applyRoute(App.parseRoute(), { initial: true });
     setTimeout(() => {
       const splash = $('#splash');
       if (!splash) return;

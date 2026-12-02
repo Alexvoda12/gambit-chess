@@ -7,6 +7,7 @@ Run these from the project root with Node.js in `PATH`.
 - `node tools/engine-test.js` — engine, SAN, AI and review-core regression tests.
 - `node tools/analysis-arrows-test.js` — best-move/threat arrow, merge and recalculation regression tests.
 - `node tools/version-test.js` — keeps the settings/About version in sync with `versionName`.
+- `node tools/routes-test.js` — web URL map for `/home`, `/tasks`, `/lessons/{id}`, `/game/{id}` and deep links.
 - `node tools/review-store-test.js` — review storage read/write regression tests.
 - `node tools/review-auto-test.js` — review auto-start, progress forwarding and cancellation regression tests.
 - `node tools/stats-test.js` — rating snapshot, archive completeness and game-deletion regression tests.

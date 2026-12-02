@@ -302,6 +302,7 @@
   class GameScreen {
     constructor(opts) {
       this.opts = opts || {};
+      this.fromRoute = !!this.opts.fromRoute;
       this.mode = this.opts.mode === 'local' ? 'local' : 'bot';
       this.examChapterId = this.opts.examChapterId || null;
       this.examChapter = this.examChapterId ? D.getChapter(this.examChapterId) : null;
@@ -578,6 +579,9 @@
       if (this.game.history.length && this.clocks) this.clockStarted = !!this.clockStarted;
       if (this.mode === 'bot' && !this.over && this.game.turn() !== this.playerColor) {
         this.maybeBot();
+      }
+      if (!this.fromRoute && !App._routeApplying && this.recordId && App.routePath) {
+        App.routePath(App.gameRoutePath(this.recordId), false);
       }
       this.saveSaved();
       // Warm the audio engine up while the player is already looking at the
@@ -1739,6 +1743,9 @@
 
     syncRecord(status) {
       this.record = App.saveGameRecord(this.buildRecord(status));
+      if (!this.fromRoute && !App._routeApplying && this.recordId && App.routePath) {
+        App.routePath(App.gameRoutePath(this.recordId), false);
+      }
       return this.record;
     }
 
@@ -2260,16 +2267,28 @@
     new GameScreen({ mode: 'local', timeId: App.state.prefs.timeControl });
   };
 
-  App.resumeGame = function (id) {
+  App.resumeGame = function (id, opts) {
     const record = id ? App.findGame(id) : App.latestUnfinishedGame();
-    if (!record) { App.toast('Нет сохранённой партии'); return; }
-    if (record.status === 'finished') { App.openSavedGameView(record.id); return; }
+    if (!record) { App.toast('Нет сохранённой партии'); return null; }
+    if (record.status === 'finished') { App.openSavedGameView(record.id, opts); return record; }
     try {
-      new GameScreen({ resume: record, recordId: record.id });
+      const screen = new GameScreen({ resume: record, recordId: record.id, fromRoute: !!(opts && opts.fromRoute) });
+      return screen;
     } catch (e) {
       console.warn(e);
       App.toast('Не удалось загрузить партию', 'red');
+      return null;
     }
+  };
+
+  App.openGameRoute = function (id, opts) {
+    const record = App.findGame(id);
+    if (!record) { App.toast('Партия не найдена', 'red'); return null; }
+    if (record.status === 'finished') {
+      App.openSavedGameView(record.id, { fromRoute: !!(opts && opts.fromRoute) });
+      return record;
+    }
+    return App.resumeGame(record.id, opts);
   };
 
   App.startClockLoop = function () {
@@ -2811,6 +2830,9 @@
     const start = opts && opts.start != null
       ? opts.start
       : (record.status === 'finished' ? 0 : (record.moves || []).length);
+    if (!(opts && opts.fromRoute) && !App._routeApplying && App.routePath) {
+      App.routePath(App.gameRoutePath(id), false);
+    }
     return App.openAnalysis({
       moves: record.moves || [],
       orientation: record.orientation === 'w' || record.orientation === 'b'
@@ -2913,6 +2935,10 @@
         onBack: () => { this.close(); },
         onClose: () => { this.active = false; }
       });
+      if (!App._routeApplying && App.routePath) {
+        if (this.daily) App.routePath('/tasks/daily', false);
+        else if (this.category) App.routePath(App.taskRoutePath(this.category), false);
+      }
     }
 
     closeScreenSilent() {
@@ -3277,19 +3303,19 @@
 
   App.PuzzleSession = PuzzleSession;
 
-  App.openPuzzleCategory = function (cat) {
+  App.openPuzzleCategory = function (cat, opts) {
     const all = D.PUZZLES.filter((p) => p.category === cat).sort((a, b) => a.rating - b.rating);
-    if (!all.length) { App.toast('В этой категории пока нет задач'); return; }
+    if (!all.length) { App.toast('В этой категории пока нет задач'); return null; }
     const done = App.state.stats.puzzleDone || {};
     let idx = all.findIndex((p) => !done[p.id]);
     if (idx < 0) idx = 0;
-    new PuzzleSession({ list: all, index: idx, category: cat });
+    return new PuzzleSession({ list: all, index: idx, category: cat });
   };
 
   App.openDailyPuzzle = function () {
     const p = App.getDailyPuzzle();
-    if (!p) { App.toast('Задачи не найдены'); return; }
-    new PuzzleSession({ list: [p], index: 0, daily: true, dailyKey: App.todayKey() });
+    if (!p) { App.toast('Задачи не найдены'); return null; }
+    return new PuzzleSession({ list: [p], index: 0, daily: true, dailyKey: App.todayKey() });
   };
 
   /* =====================================================================
@@ -3652,7 +3678,7 @@
       if (App.ui.activeLesson === this) App.ui.activeLesson = null;
       if (this.screen && !this.screen.el.dataset.closed) this.screen.close();
       this.screen = null;
-      if (App.ui.tab === 'lessons' && !App._lesson) App.setTab('lessons', { keepScroll: true });
+      if (App.ui.tab === 'lessons' && !App._lesson) App.setTab('lessons', { keepScroll: true, replaceUrl: true });
     }
 
     sound(n) {
@@ -3896,7 +3922,7 @@
   };
 
   // Track the current lesson for global actions.
-  App.openLesson = function (id, step) {
+  App.openLesson = function (id, step, opts) {
     const lesson = D.getLesson ? D.getLesson(id) : (D.LESSONS || []).find((l) => l.id === id);
     if (!lesson) return null;
     if (App.isLessonUnlocked && !App.isLessonUnlocked(id)) {
@@ -3906,6 +3932,9 @@
     const inst = new LessonSession(id, step || 0);
     App._lesson = inst;
     App.ui.activeLesson = inst;
+    if (!(opts && opts.fromRoute) && !App._routeApplying && App.routePath) {
+      App.routePath(App.lessonRoutePath(id), false);
+    }
     return inst;
   };
 
