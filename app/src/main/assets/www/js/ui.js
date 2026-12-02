@@ -82,6 +82,16 @@
   // Dark and light boards use one set for both colours; every other board mixes
   // them (white from night, black from day) so neither colour carries a heavy
   // outline on a mid-tone board.
+  // Image URLs are versioned so a corrected piece file cannot be masked by a
+  // stale browser cache. The version follows the app release.
+  function assetUrl(path) {
+    // Local WebView/file assets are packaged with the APK and must keep a clean
+    // path; only the web build needs a query to defeat a stale browser cache.
+    if (global.GambitNative || (typeof location !== 'undefined' && location.protocol === 'file:')) return path;
+    const version = (global.App && global.App.version) || '1.3.18';
+    return path + (path.indexOf('?') === -1 ? '?' : '&') + 'v=' + encodeURIComponent(version);
+  }
+
   function pieceSVG(type, color, theme, pieceSet) {
     const t = 'pnbrqk'.includes((type || 'p').toLowerCase()) ? (type || 'p').toLowerCase() : 'p';
     const c = color === 'b' ? 'b' : 'w';
@@ -98,7 +108,7 @@
     else if (th === 'obsidian') set = 'night';
     else if (th === 'paper') set = 'day';
     else set = c === 'w' ? 'night' : 'day';
-    return `<img class="piece-svg pc-${c}" src="img/pieces/${set}/${c}${t}.png" alt="" aria-hidden="true" draggable="false">`;
+    return `<img class="piece-svg pc-${c}" src="${assetUrl(`img/pieces/${set}/${c}${t}.png`)}" alt="" aria-hidden="true" draggable="false">`;
   }
 
   function avatarSVG(cfg) {
@@ -299,7 +309,7 @@
 
   // Big decorative section icons with gradients
   const heroIcons = {
-    play: `<img class="hero-svg hero-piece" src="img/pieces/wp-hero.png" alt="" aria-hidden="true" draggable="false">`,
+    play: `<img class="hero-svg hero-piece" src="${assetUrl('img/pieces/wp-hero.png')}" alt="" aria-hidden="true" draggable="false">`,
 
     puzzle: `<svg viewBox="0 0 64 64" class="hero-svg"><defs>
       <linearGradient id="puzG" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffb45e"/><stop offset=".55" stop-color="#f37b37"/><stop offset="1" stop-color="#d95425"/></linearGradient>
@@ -380,5 +390,5 @@
     return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
-  global.GambitUI = { PIECES, pieceSVG, avatarSVG, processorAvatar, AVATARS, flagSVG, icon, reviewIcon, heroIcon, fmtTime, el, escapeHtml };
+  global.GambitUI = { PIECES, pieceSVG, avatarSVG, processorAvatar, AVATARS, flagSVG, icon, reviewIcon, heroIcon, fmtTime, el, escapeHtml, assetUrl };
 })(typeof window !== 'undefined' ? window : globalThis);

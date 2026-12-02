@@ -3,7 +3,7 @@
   'use strict';
   const App = {
     KEY: 'gambit_state_v2',
-    version: '1.3.17',
+    version: '1.3.18',
     U: global.GambitUI,
     D: global.GambitData,
     C: global.ChessEngine,
@@ -1469,7 +1469,7 @@
       const kicker = withSub ? targetKicker : (targetAct ? 'Продолжить обучение' : 'Курс завершён');
       const body = `<span class="lp-go-body"><small>${esc(kicker)}</small><b>${esc(targetTitle)}</b>${withSub ? `<span class="lp-go-sub">${esc(targetSub)}</span>` : ''}</span>`;
       return `<${tag} class="${cls}${targetAct ? '' : ' is-complete'}" ${targetAct}>` +
-        `<span class="lp-go-ico">${targetPiece ? `<img class="lp-go-piece" src="img/pieces/classic/w${targetPiece}.png" alt="" draggable="false">` : App.icon(targetIcon, 20)}</span>${body}` +
+        `<span class="lp-go-ico">${targetPiece ? `<img class="lp-go-piece" src="${App.U.assetUrl(`img/pieces/classic/w${targetPiece}.png`)}" alt="" draggable="false">` : App.icon(targetIcon, 20)}</span>${body}` +
         `<span class="lp-go-arrow">${App.icon(targetAct ? 'arrowRight' : 'check', 18)}</span></${tag}>`;
     };
 
@@ -1507,7 +1507,7 @@
         : `data-act="open-lesson" data-id="${node.id}"`;
       const main = isGate
         ? App.icon(node.state === 'passed' ? 'check' : 'crown', 30)
-        : `<img class="lp-piece" src="img/pieces/classic/w${node.piece || 'p'}.png" alt="" draggable="false">`;
+        : `<img class="lp-piece" src="${App.U.assetUrl(`img/pieces/classic/w${node.piece || 'p'}.png`)}" alt="" draggable="false">`;
       const badge = isGate
         ? (node.current || node.state === 'ready' ? App.icon('play', 10) : '')
         : node.state === 'locked' ? App.icon('lock', 10)
@@ -1547,7 +1547,7 @@
     const sectionHtml = model ? model.sections.map(function (section, index) {
       const req = requirement(section, index);
       const state = !section.unlocked ? 'is-locked' : section.complete ? 'is-complete' : 'is-open';
-      const art = `<img class="lp-chapter-art" src="img/pieces/classic/w${chapterArt[section.id] || 'p'}.png" alt="" aria-hidden="true" draggable="false">`;
+      const art = `<img class="lp-chapter-art" src="${App.U.assetUrl(`img/pieces/classic/w${chapterArt[section.id] || 'p'}.png`)}" alt="" aria-hidden="true" draggable="false">`;
       const note = `<div class="lp-note ${section.unlocked ? '' : 'is-locked'}">${App.icon(req.icon, 13)}<span>${esc(req.text)}</span></div>`;
       let body = '';
       if (!section.unlocked) {
@@ -1612,7 +1612,7 @@
 
     const dock = `<div class="lp-dock">${targetAct
       ? `<button class="lp-dock-btn" ${targetAct}>
-          <span class="lp-dock-ico">${targetPiece ? `<img class="lp-go-piece" src="img/pieces/classic/w${targetPiece}.png" alt="" draggable="false">` : App.icon(targetIcon, 20)}</span>
+          <span class="lp-dock-ico">${targetPiece ? `<img class="lp-go-piece" src="${App.U.assetUrl(`img/pieces/classic/w${targetPiece}.png`)}" alt="" draggable="false">` : App.icon(targetIcon, 20)}</span>
           <span class="lp-dock-copy"><small>${target.type === 'gate' ? 'Экзамен' : 'Следующий урок'}</small><b>${esc(targetTitle)}</b></span>
           <span class="lp-dock-arrow">${App.icon('arrowRight', 18)}</span>
         </button>`
@@ -2371,7 +2371,7 @@
     const boardOptions = App.themes().map((t) => `<button class="theme-swatch ${s.settings.theme === t.id ? 'selected' : ''}" data-act="set-theme" data-theme="${t.id}"><span class="ts-board">${t.colors.map(c => `<i style="background:${c}"></i>`).join('')}</span>${t.name}</button>`).join('');
     const pieceOptions = App.pieceSets().map((p) => {
       const [w, b] = App.pieceSetPreview(p.id);
-      return `<button class="piece-tile ${s.settings.pieceSet === p.id ? 'selected' : ''}" data-act="set-piece-set" data-piece-set="${p.id}"><span class="ps-prev"><img src="img/pieces/${w}/wn.png" alt="" aria-hidden="true" draggable="false"><img src="img/pieces/${b}/bn.png" alt="" aria-hidden="true" draggable="false"></span><span>${p.name}</span></button>`;
+      return `<button class="piece-tile ${s.settings.pieceSet === p.id ? 'selected' : ''}" data-act="set-piece-set" data-piece-set="${p.id}"><span class="ps-prev"><img src="${App.U.assetUrl(`img/pieces/${w}/wn.png`)}" alt="" aria-hidden="true" draggable="false"><img src="${App.U.assetUrl(`img/pieces/${b}/bn.png`)}" alt="" aria-hidden="true" draggable="false"></span><span>${p.name}</span></button>`;
     }).join('');
     const appOptions = App.appThemes().map((t) => `<button class="app-theme ${s.settings.appTheme === t.id ? 'selected' : ''}" data-act="set-app-theme" data-app-theme="${t.id}"><span class="at-prev" style="background:${t.bg}"><i style="background:${t.ink}"></i><i class="t" style="background:${t.muted}"></i><i class="a" style="background:${t.accent}"></i></span>${t.name}</button>`).join('');
     App.showSheet({
@@ -2632,8 +2632,8 @@
           if (!btn) return;
           const [w, b] = App.pieceSetPreview(btn.dataset.pieceSet);
           const imgs = box.querySelectorAll('img');
-          if (imgs[0]) imgs[0].src = `img/pieces/${w}/wn.png`;
-          if (imgs[1]) imgs[1].src = `img/pieces/${b}/bn.png`;
+          if (imgs[0]) imgs[0].src = App.U.assetUrl(`img/pieces/${w}/wn.png`);
+          if (imgs[1]) imgs[1].src = App.U.assetUrl(`img/pieces/${b}/bn.png`);
         });
         const pvA = document.getElementById('appearancePreview');
         if (pvA) pvA.innerHTML = App.boardPreviewHTML();
