@@ -44,25 +44,55 @@ check('notification channel is high importance', /IMPORTANCE_HIGH/.test(notify))
 check('reminders use a white flame icon', /R\.drawable\.ic_notification/.test(notify) && /#FFFFFFFF/.test(icon));
 check('alarms survive doze without exact-alarm permission', /setAndAllowWhileIdle/.test(notify));
 check('missing notification permission is handled safely', /permissionGranted/.test(notify) && /SecurityException/.test(notify));
-check('reminder action can snooze for 30 minutes', /SNOOZE_MS = 30L \* 60L \* 1000L/.test(notify) && /ACTION_SNOOZE/.test(notify));
+check('snooze is only 15 minutes', /SNOOZE_MS = 15L \* 60L \* 1000L/.test(notify) && /ACTION_SNOOZE/.test(notify));
+check('nudge fires 20 minutes after leaving', /NUDGE_DELAY_MS = 20L \* 60L \* 1000L/.test(notify) && /scheduleNudge/.test(notify));
 check('reminder action receiver schedules the snooze', /GambitNotifications\.snooze/.test(action));
 check('boot receiver restores the schedule', /GambitNotifications\.reschedule/.test(boot));
 check('reminder receiver builds the notification', /GambitNotifications\.show/.test(reminder));
 
-check('comeback fires after 24 hours', /nextDayAt\(now, 24\)/.test(notify));
-check('goal-time pressure fires at 18:30', /atDay\(0, 18, 30\)/.test(notify));
-check('last-chance pressure fires at 22:45', /atDay\(0, 22, 45\)/.test(notify));
-check('loss follow-up fires on the next day', /atDay\(todaySlot \? 1 : 2, 20, 15\)/.test(notify));
-check('three-day follow-up is scheduled', /atDay\(todaySlot \? 3 : 4, 19, 20\)/.test(notify));
-check('seven-day win-back is scheduled', /atDay\(todaySlot \? 7 : 8, 19, 25\)/.test(notify));
+check('four daily slots are declared', /"morning", "afternoon", "evening", "lastchance"/.test(notify));
+check('morning pressure fires at 10:30', /\{10, 30\}/.test(notify));
+check('afternoon pressure fires at 14:30', /\{14, 30\}/.test(notify));
+check('evening pressure fires at 18:30', /\{18, 30\}/.test(notify));
+check('last-chance pressure fires at 22:45', /\{22, 45\}/.test(notify));
+check('four future slots are scheduled per cycle', /scheduled < 4/.test(notify));
+check('practised players start with tomorrow', /int startOffset = practicedToday \? 1 : 0/.test(notify));
+check('loss sequence is anchored to the last practice day', /anchorDate/.test(notify) && /scheduleFollowUp/.test(notify) && /anchorAge/.test(notify));
+check('daily opens do not push loss reminders forward', /offset < 2/.test(notify) && /targetDay - anchorAge/.test(notify));
+check('loss follow-up on day 2', /scheduleFollowUp\(context, "day2", anchorAge, 2\)/.test(notify));
+check('three-day guilt is scheduled', /scheduleFollowUp\(context, "day3", anchorAge, 3\)/.test(notify));
+check('seven-day win-back is scheduled', /scheduleFollowUp\(context, "day7", anchorAge, 7\)/.test(notify));
+check('fourteen-day last call is scheduled', /scheduleFollowUp\(context, "day14", anchorAge, 14\)/.test(notify));
+check('nudge only runs for a live streak', /if \(streak <= 0\) return/.test(notify) && /if \(days != 1\) return/.test(notify));
+check('nudge is capped before midnight', /deadline\.set\(Calendar\.HOUR_OF_DAY, 23\)/.test(notify) && /deadline\.set\(Calendar\.MINUTE, 40\)/.test(notify));
+check('nudge respects quiet hours', /if \(hour < 8\) return/.test(notify));
 check('schedule is rebuilt from stored progress', /lastSolve/.test(notify) && /streak/.test(notify));
 check('streak variants are pluralised', /pluralDays/.test(notify) && /"день"/.test(notify) && /"дня"/.test(notify) && /"дней"/.test(notify));
+check('lesson and puzzle counters are pluralised', /pluralLessons/.test(notify) && /pluralPuzzles/.test(notify));
 
-for (const phrase of ['Серия', 'Последний шанс', 'сгорит в полночь', 'Серия сгорела', 'Три дня тишины', 'Неделя без шахмат']) {
+for (const phrase of [
+  'Король',
+  'Серия',
+  'под угрозой',
+  'Последний шанс',
+  'сгорит',
+  'исчезнет в 00:00',
+  'Серия сгорела',
+  'Ты зашёл и ушёл',
+  'Три дня без ходов',
+  'Неделя без шахмат',
+  'Последнее напоминание',
+  'Не сливай прогресс',
+  'Ты вложил',
+  'Ты правда хочешь начать с нуля',
+  'Король всё видел'
+]) {
   check('pressure copy contains "' + phrase + '"', notify.includes(phrase));
 }
 check('copy rotates variants instead of repeating one line', /pick\(new String\[\]/.test(notify) && /seed/.test(notify));
-check('notification names the player and progress', /name \+ ", твой ход/.test(notify) && /lessons \+ " уроков/.test(notify));
+check('streak-at-risk action is "Спасти серию"', /primaryAction = atRisk \? "Спасти серию" : "Играть"/.test(notify));
+check('notification uses player name and progress', /name \+ ", твой ход/.test(notify) || /name \+ ", ты ещё не сделал ход/.test(notify));
+check('notification counts lessons and puzzles', /pluralLessons\(lessons\)/.test(notify) && /pluralPuzzles\(puzzles\)/.test(notify));
 
 check('settings default notifications on', /notifications: true/.test(js));
 check('old saves get notifications enabled', /s\.settings\.notifications = s\.settings\.notifications !== false/.test(js));
