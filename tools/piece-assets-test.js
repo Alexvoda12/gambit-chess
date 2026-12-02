@@ -7,7 +7,7 @@ const root = path.join(__dirname, '..');
 const www = path.join(root, 'app/src/main/assets/www');
 
 global.window = global;
-global.App = { version: '1.3.21' };
+global.App = { version: '1.3.22' };
 require(path.join(www, 'js/ui.js'));
 
 const U = global.GambitUI;
@@ -36,8 +36,8 @@ check('obsidian white bishop uses night/wb.png', obsidianBishop.includes('img/pi
 check('obsidian black rook uses night/br.png', obsidianBlackRook.includes('img/pieces/night/br.png'), obsidianBlackRook);
 check('paper white rook uses day/wr.png', paperRook.includes('img/pieces/day/wr.png'), paperRook);
 check('classic rook still uses classic/wr.png', classicRook.includes('img/pieces/classic/wr.png'), classicRook);
-check('piece URLs carry the release cache-bust', obsidianRook.includes('?v=1.3.21'), obsidianRook);
-check('assetUrl appends a version query', U.assetUrl('img/pieces/night/wr.png') === 'img/pieces/night/wr.png?v=1.3.21', U.assetUrl('img/pieces/night/wr.png'));
+check('piece URLs carry the release cache-bust', obsidianRook.includes('?v=1.3.22'), obsidianRook);
+check('assetUrl appends a version query', U.assetUrl('img/pieces/night/wr.png') === 'img/pieces/night/wr.png?v=1.3.22', U.assetUrl('img/pieces/night/wr.png'));
 global.GambitNative = {};
 check('local Android assets keep a clean path', U.assetUrl('img/pieces/night/wr.png') === 'img/pieces/night/wr.png', U.assetUrl('img/pieces/night/wr.png'));
 delete global.GambitNative;

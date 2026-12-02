@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.3.21-81b64c?style=flat-square" alt="Version 1.3.21">
-  <img src="https://img.shields.io/badge/versionCode-66-4aa8df?style=flat-square" alt="versionCode 66">
+  <img src="https://img.shields.io/badge/version-1.3.22-81b64c?style=flat-square" alt="Version 1.3.22">
+  <img src="https://img.shields.io/badge/versionCode-67-4aa8df?style=flat-square" alt="versionCode 67">
   <img src="https://img.shields.io/badge/Android-6.0%2B-3ddc84?style=flat-square" alt="Android 6.0+">
   <img src="https://img.shields.io/badge/play-offline-ff6b6b?style=flat-square" alt="Offline">
 </p>
@@ -83,6 +83,7 @@ board-left / panel-right.
   gold gate exams and per-chapter progress. Locked chapters collapse into compact
   teasers instead of a wall of grey nodes; completed chapters can be replayed.
 - **Puzzles**: daily challenge, rated puzzle categories, promotions and tactical motifs.
+- **Streak reminders**: local Android notifications follow the Duolingo comeback loop — a 24-hour nudge, an 18:30 evening reminder, a 22:45 last-chance countdown, then loss/guilt follow-ups on days 2, 3 and 7. Copy rotates, the tone escalates, and the whole system can be disabled or previewed in Settings. Lesson mechanics are untouched.
 - **Game review**: local Stockfish analysis with accuracy, blunder/mistake badges,
   best-move arrows, an evaluation graph and key moments. Finished games are reviewed
   automatically when opened.
@@ -225,6 +226,7 @@ Main suites:
 | `review-browser-test.js` | browser fallback game review |
 | `responsive-test.js` | phone / tablet / desktop layout rules |
 | `avatar-assets-test.js` | 16 upscaled RGBA portraits and their cache-busting |
+| `notifications-test.js` | streak reminder timing, escalation copy and Android permission flow |
 | `drop-animation-test.js` | drag-and-drop move handling |
 
 ---
@@ -263,7 +265,7 @@ gambit-chess/
 
 ## Version
 
-Current release: **1.3.21** (`versionCode 66`), package `com.gambit.chess`.
+Current release: **1.3.22** (`versionCode 67`), package `com.gambit.chess`.
 
 <p align="left">
   <img src="docs/screenshots/icon.png" alt="Gambit app icon" width="88">

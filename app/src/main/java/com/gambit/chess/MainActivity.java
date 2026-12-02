@@ -1,5 +1,6 @@
 package com.gambit.chess;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.app.Activity;
@@ -9,6 +10,7 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -17,6 +19,7 @@ import android.os.Environment;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.View;
 import android.view.WindowInsetsController;
@@ -52,6 +55,8 @@ public class MainActivity extends Activity {
     private static final String APP_HOST = "app.gambit.local";
     private static final String START_URL = "https://" + APP_HOST + "/index.html";
     private static final String BG = "#1D1C19";
+    private static final int NOTIFICATION_PERMISSION_REQUEST = 41;
+    static volatile boolean isVisible = false;
 
     private WebView webView;
     private StockfishEngine stockfish;
@@ -94,6 +99,7 @@ public class MainActivity extends Activity {
         settings.setSaveFormData(false);
 
         stockfish = new StockfishEngine(new File(getApplicationInfo().nativeLibraryDir, "libstockfish.so"));
+        GambitNotifications.ensureChannel(this);
 
         webView.addJavascriptInterface(new NativeBridge(), "GambitNative");
         webView.setWebViewClient(new LocalAssetClient());
@@ -465,6 +471,52 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void notificationsSync(final String json) {
+            if (json == null) return;
+            try {
+                final JSONObject data = new JSONObject(json);
+                runOnUiThread(() -> {
+                    GambitNotifications.sync(MainActivity.this, data);
+                    if (data.optBoolean("enabled", true)) {
+                        requestNotificationPermission(data.optBoolean("requestPermission", false));
+                    }
+                });
+            } catch (JSONException e) {
+                Log.w(TAG, "invalid notification payload", e);
+            }
+        }
+
+        @JavascriptInterface
+        public String notificationsStatus() {
+            try {
+                JSONObject status = new JSONObject();
+                status.put("supported", true);
+                status.put("enabled", GambitNotifications.isEnabled(MainActivity.this));
+                status.put("permission", GambitNotifications.permissionGranted(MainActivity.this));
+                status.put("asked", GambitNotifications.wasPermissionAsked(MainActivity.this));
+                return status.toString();
+            } catch (JSONException e) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public void notificationsRequestPermission() {
+            runOnUiThread(() -> requestNotificationPermission(true));
+        }
+
+        @JavascriptInterface
+        public void notificationsPreview() {
+            runOnUiThread(() -> {
+                if (GambitNotifications.preview(MainActivity.this)) {
+                    Toast.makeText(MainActivity.this, "Уведомление отправлено", Toast.LENGTH_SHORT).show();
+                } else {
+                    requestNotificationPermission(true);
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void setSystemBars(final String background, final boolean darkIcons) {
             runOnUiThread(() -> {
                 try {
@@ -510,6 +562,50 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void requestNotificationPermission(final boolean force) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            GambitNotifications.reschedule(this);
+            return;
+        }
+        if (GambitNotifications.permissionGranted(this)) {
+            GambitNotifications.reschedule(this);
+            return;
+        }
+        boolean asked = GambitNotifications.wasPermissionAsked(this);
+        if (!force && asked) return;
+        if (force && asked
+                && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+            Toast.makeText(this, "Разрешите уведомления в настройках Android", Toast.LENGTH_LONG).show();
+            try {
+                Intent settings = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                settings.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                startActivity(settings);
+            } catch (Exception e) {
+                Log.w(TAG, "notification settings failed", e);
+            }
+            return;
+        }
+        GambitNotifications.markPermissionAsked(this);
+        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                NOTIFICATION_PERMISSION_REQUEST);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != NOTIFICATION_PERMISSION_REQUEST) return;
+        boolean granted = grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+        GambitNotifications.markPermissionAsked(this);
+        if (granted) GambitNotifications.reschedule(this);
+        if (webView != null) {
+            webView.evaluateJavascript(
+                    "(function(){try{if(window.gambitNotificationPermission)window.gambitNotificationPermission("
+                            + granted + ");}catch(e){}})();",
+                    null);
+        }
+    }
+
     private void handleBack() {
         if (webView == null) {
             finish();
@@ -530,6 +626,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        isVisible = false;
         if (webView != null) {
             // The game clock is paused by the page itself on visibilitychange;
             // this call makes the same transition happen immediately and is
@@ -544,6 +641,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        isVisible = true;
         if (webView != null) {
             webView.onResume();
             webView.evaluateJavascript(

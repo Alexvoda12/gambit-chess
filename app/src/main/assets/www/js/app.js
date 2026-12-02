@@ -3,7 +3,7 @@
   'use strict';
   const App = {
     KEY: 'gambit_state_v2',
-    version: '1.3.21',
+    version: '1.3.22',
     U: global.GambitUI,
     D: global.GambitData,
     C: global.ChessEngine,
@@ -46,7 +46,7 @@
       version: 2,
       savedAt: 0,
       profile: { name: 'Игрок', avatar: 0, country: 'RU', joined: now },
-      settings: { sound: true, haptics: true, coords: true, showLegal: true, autoFlipLocal: true, analysisBestArrows: true, analysisThreatArrows: true, theme: 'green', pieceSet: 'minimal', appTheme: 'warm', animate: true, confetti: true, reviewPreset: 'balanced' },
+      settings: { sound: true, haptics: true, coords: true, showLegal: true, autoFlipLocal: true, notifications: true, analysisBestArrows: true, analysisThreatArrows: true, theme: 'green', pieceSet: 'minimal', appTheme: 'warm', animate: true, confetti: true, reviewPreset: 'balanced' },
       stats: {
         rating: 1200, games: 0, wins: 0, draws: 0, losses: 0, history: [],
         ratingSnapshot: { rating: 1200, games: 0, wins: 0, draws: 0, losses: 0, history: [], updatedAt: now },
@@ -436,6 +436,7 @@
     // Existing installs predate this option; local games flipped automatically
     // once the feature shipped, so an absent value must mean "on".
     s.settings.autoFlipLocal = s.settings.autoFlipLocal !== false;
+    s.settings.notifications = s.settings.notifications !== false;
     s.settings.analysisBestArrows = s.settings.analysisBestArrows !== false;
     s.settings.analysisThreatArrows = s.settings.analysisThreatArrows !== false;
     const hadRatingSnapshot = !!(rawData && rawData.stats && rawData.stats.ratingSnapshot);
@@ -686,14 +687,66 @@
     const st = App.state.stats;
     const today = App.todayKey();
     App.normalizeStreak();
-    if (st.lastSolve === today) return false;
+    if (st.lastSolve === today) {
+      App.syncNotifications();
+      return false;
+    }
     if (st.lastSolve && App.daysBetween(st.lastSolve, today) === 1) st.streak = (st.streak || 0) + 1;
     else st.streak = 1;
     st.bestStreak = Math.max(st.bestStreak || 0, st.streak);
     st.lastSolve = today;
     App.save();
     App.updateChrome();
+    App.syncNotifications();
     return true;
+  };
+
+  // The native Android shell owns the alarm schedule. Sending the current
+  // streak and last activity day on every save keeps its pressure copy honest:
+  // a solved lesson/puzzle immediately cancels the evening "streak at risk"
+  // reminder and moves the next comeback to the 24-hour mark.
+  App.syncNotifications = function (requestPermission) {
+    const bridge = global.GambitNative;
+    if (!bridge || !bridge.notificationsSync || !App.state) return false;
+    const s = App.state;
+    const st = s.stats || {};
+    const p = s.profile || {};
+    const lessons = st.lessons && typeof st.lessons === 'object' ? Object.keys(st.lessons).length : 0;
+    const gates = st.lessonGates && typeof st.lessonGates === 'object'
+      ? Object.keys(st.lessonGates).filter((id) => st.lessonGates[id] && st.lessonGates[id].passed).length
+      : 0;
+    try {
+      bridge.notificationsSync(JSON.stringify({
+        enabled: s.settings.notifications !== false,
+        name: p.name || 'Игрок',
+        streak: Math.max(0, Number(st.streak) || 0),
+        bestStreak: Math.max(0, Number(st.bestStreak) || 0),
+        lastSolve: st.lastSolve || '',
+        lessonsDone: lessons + gates,
+        puzzlesSolved: Math.max(0, Number(st.puzzlesSolved) || 0),
+        rating: Math.round(Number(st.rating) || 1200),
+        today: App.todayKey(),
+        requestPermission: !!requestPermission
+      }));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
+
+  global.gambitNotificationPermission = function (granted) {
+    if (!App.state) return;
+    if (granted) {
+      App.syncNotifications();
+      App.toast('Уведомления включены', 'green');
+      return;
+    }
+    App.state.settings.notifications = false;
+    App.save();
+    App.syncNotifications();
+    const btn = document.querySelector('[data-act="toggle-setting"][data-key="notifications"]');
+    if (btn) btn.classList.remove('on');
+    App.toast('Уведомления запрещены в системе', 'red');
   };
 
   App.haptic = function (ms) {
@@ -2096,7 +2149,10 @@
     const game = App.ui.gameScreen;
     if (game && game.resumeFromBackground) game.resumeFromBackground();
   };
-  global.appPause = function () { App.backgroundPause(); };
+  global.appPause = function () {
+    App.syncNotifications();
+    App.backgroundPause();
+  };
   global.appResume = function () { App.backgroundResume(); };
 
   App.confirm = function (opts) {
@@ -2299,6 +2355,7 @@
           App.state.profile.avatar = avatar;
           App.state.profile.country = country;
           App.save();
+          App.syncNotifications();
           handle.close();
           App.updateChrome();
           App.setTab(App.ui.tab, { keepScroll: true });
@@ -2322,12 +2379,15 @@
         <div class="setting-group" style="padding:0">
           ${toggleRow('sound', 'Звуки ходов', 'sound')}
           ${toggleRow('haptics', 'Вибрация', 'edit')}
+          ${toggleRow('notifications', 'Напоминания о серии', 'bell')}
           ${toggleRow('coords', 'Координаты на доске', 'board')}
           ${toggleRow('showLegal', 'Показывать возможные ходы', 'eye')}
           ${toggleRow('autoFlipLocal', 'Переворачивать доску в игре вдвоём', 'refresh')}
           ${toggleRow('animate', 'Анимация ходов', 'play')}
           ${toggleRow('confetti', 'Эффекты победы', 'star')}
         </div>
+        <p class="tiny muted" style="margin:7px 2px 0;line-height:1.45">Если серия под угрозой, напоминания приходят чаще и становятся настойчивее. Отключаются здесь.</p>
+        <button class="btn btn-secondary btn-sm" data-act="preview-notification" style="margin:6px 0 12px">Проверить уведомление</button>
         <div class="mini-label" style="margin-top:14px">Разбор партии</div>
         <div class="setting-group" style="padding:0">
           ${toggleRow('analysisBestArrows', 'Стрелка лучшего хода (зелёная)', 'eye')}
@@ -2577,6 +2637,7 @@
           }
         } catch (e) { console.warn('review clear', e); }
         App.save();
+        App.syncNotifications();
         App.setTab('more');
         App.toast('Прогресс сброшен', 'green');
       }
@@ -2659,6 +2720,7 @@
         el.classList.toggle('on', s.settings[key]);
         if (key === 'sound') App.sound.enabled = s.settings.sound;
         App.save();
+        if (key === 'notifications') App.syncNotifications(s.settings.notifications);
         if (key === 'autoFlipLocal' && App.ui.gameScreen && App.ui.gameScreen.autoFlipSettingChanged) {
           App.ui.gameScreen.autoFlipSettingChanged();
         }
@@ -2709,6 +2771,13 @@
         if (App.refreshOpenBoards) App.refreshOpenBoards();
         App.toast('Фигуры: ' + (App.pieceSets().find((p) => p.id === s.settings.pieceSet) || {}).name);
         break;
+      case 'preview-notification':
+        if (global.GambitNative && GambitNative.notificationsPreview) {
+          GambitNative.notificationsPreview();
+        } else {
+          App.toast('Доступно только в Android', 'red');
+        }
+        break;
       case 'reset-progress':
         App.closeTopLayer();
         App.resetProgress();
@@ -2752,6 +2821,7 @@
     App.sound.enabled = App.state.settings.sound;
     $('#splashLogo').innerHTML = App.U.pieceSVG('n', 'w');
     App.updateChrome();
+    App.syncNotifications();
     $('#profileBtn').addEventListener('click', () => { if (App.ui.screens.length) return; App.openProfile(); });
     $('#streakPill').addEventListener('click', () => { if (App.ui.screens.length) return; App.setTab('puzzles'); });
     document.addEventListener('visibilitychange', () => {

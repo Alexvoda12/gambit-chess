@@ -8,7 +8,7 @@ const www = path.join(root, 'app/src/main/assets/www');
 const avatarDir = path.join(www, 'img/avatars');
 
 global.window = global;
-global.App = { version: '1.3.21' };
+global.App = { version: '1.3.22' };
 require(path.join(www, 'js/ui.js'));
 require(path.join(www, 'js/data.js'));
 
@@ -63,7 +63,7 @@ for (const name of expected) {
 }
 
 const avatarHTML = U.avatarSVG({ src: 'img/avatars/human01.png' });
-check('portrait URLs carry the release cache-bust', avatarHTML.includes('img/avatars/human01.png?v=1.3.21'), avatarHTML);
+check('portrait URLs carry the release cache-bust', avatarHTML.includes('img/avatars/human01.png?v=1.3.22'), avatarHTML);
 global.GambitNative = {};
 check('portraits keep a clean path in the APK', U.avatarSVG({ src: 'img/avatars/human01.png' }).includes('src="img/avatars/human01.png"'), U.avatarSVG({ src: 'img/avatars/human01.png' }));
 delete global.GambitNative;
