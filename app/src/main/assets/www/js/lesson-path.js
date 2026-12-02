@@ -6,16 +6,30 @@
   // vertical coordinates in pixels and stretches only the horizontal axis, so
   // the trail and the nodes stay aligned at every screen width.
   const DESIGN_WIDTH = 340;
-  const LANE_X = [170, 278, 62]; // centre, right, left
-  const LANE_PATTERN = [0, 1, 0, 2, 0, 1, 0, 2];
-  const GAP = 96;
+  const CENTER_X = 170;
+  const LANE_AMPLITUDE = 100;
+  const LANE_X = [CENTER_X, CENTER_X + LANE_AMPLITUDE, CENTER_X - LANE_AMPLITUDE];
+  // One broad wave per eight nodes: three nodes on one side, a centre node,
+  // then three on the other side. The amplitude is strong enough to read as a
+  // winding path, while the Catmull-Rom trail keeps the bends smooth.
+  const LANE_WAVE = [0, 0.6, 1, 0.6, 0, -0.6, -1, -0.6];
+  const GAP = 76;
   const TOP = 76;
   const BOTTOM = 58;
   const TONES = ['green', 'blue', 'purple', 'gold', 'teal', 'red', 'orange'];
 
+  function waveAt(index) {
+    const n = LANE_WAVE.length;
+    return LANE_WAVE[((index % n) + n) % n];
+  }
+
   function laneAt(index) {
-    const n = LANE_PATTERN.length;
-    return LANE_PATTERN[((index % n) + n) % n];
+    const offset = waveAt(index);
+    return offset > 0.25 ? 1 : offset < -0.25 ? 2 : 0;
+  }
+
+  function xAt(index) {
+    return Math.round((CENTER_X + waveAt(index) * LANE_AMPLITUDE) * 100) / 100;
   }
 
   function toneAt(index) {
@@ -23,9 +37,18 @@
     return TONES[((index % n) + n) % n];
   }
 
-  function trailBetween(a, b) {
-    const mid = (b.y - a.y) / 2;
-    return `M ${a.x} ${a.y} C ${a.x} ${a.y + mid}, ${b.x} ${b.y - mid}, ${b.x} ${b.y}`;
+  // Catmull-Rom tangents keep the direction continuous at every node. The
+  // previous version forced a vertical tangent at both ends of each segment,
+  // which made the road kink sharply under the node circles.
+  function trailBetween(a, b, before, after) {
+    const prev = before || a;
+    const next = after || b;
+    const round = (value) => Math.round(value * 100) / 100;
+    const c1x = round(a.x + (b.x - prev.x) / 6);
+    const c1y = round(a.y + (b.y - prev.y) / 6);
+    const c2x = round(b.x - (next.x - a.x) / 6);
+    const c2y = round(b.y - (next.y - a.y) / 6);
+    return `M ${round(a.x)} ${round(a.y)} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${round(b.x)} ${round(b.y)}`;
   }
 
   // Course-map illustrations use the classic set even when the board uses
@@ -118,7 +141,7 @@
           state: state,
           current: current,
           lane: lane,
-          x: LANE_X[lane],
+          x: xAt(nodes.length),
           y: TOP + nodes.length * GAP,
           aria: lessonAria(lesson, lessonIndex + 1, state)
         });
@@ -149,8 +172,10 @@
 
       const segments = nodes.slice(0, -1).map(function (node, i) {
         const next = nodes[i + 1];
+        const before = nodes[i - 1] || node;
+        const after = nodes[i + 2] || next;
         const finished = node.state === 'done' || node.state === 'passed';
-        return { d: trailBetween(node, next), state: finished ? 'done' : 'todo' };
+        return { d: trailBetween(node, next, before, after), state: finished ? 'done' : 'todo' };
       });
 
       const bonus = [];
@@ -210,10 +235,14 @@
   global.GambitLessonPath = {
     DESIGN_WIDTH: DESIGN_WIDTH,
     LANE_X: LANE_X,
+    LANE_AMPLITUDE: LANE_AMPLITUDE,
+    LANE_WAVE: LANE_WAVE,
     GAP: GAP,
     TOP: TOP,
     BOTTOM: BOTTOM,
+    waveAt: waveAt,
     laneAt: laneAt,
+    xAt: xAt,
     toneAt: toneAt,
     trailBetween: trailBetween,
     pieceForLesson: pieceForLesson,

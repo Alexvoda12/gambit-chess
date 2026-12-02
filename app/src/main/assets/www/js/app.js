@@ -3,7 +3,7 @@
   'use strict';
   const App = {
     KEY: 'gambit_state_v2',
-    version: '1.3.16',
+    version: '1.3.17',
     U: global.GambitUI,
     D: global.GambitData,
     C: global.ChessEngine,
@@ -1511,23 +1511,15 @@
       const badge = isGate
         ? (node.current || node.state === 'ready' ? App.icon('play', 10) : '')
         : node.state === 'locked' ? App.icon('lock', 10)
-          : node.current || node.state === 'ready' ? App.icon('play', 10)
-            : node.state === 'done' ? App.icon('check', 11) : '';
+          : node.current || node.state === 'ready' ? App.icon('play', 10) : '';
       const label = isGate ? `Экзамен · ${node.name}` : node.title;
-      const cardTitle = isGate ? node.name : node.title;
       const meta = isGate ? `${node.rating} · победите бота` : `${node.minutes} мин`;
       const caption = isGate && !node.current
         ? `<span class="lp-node-caption">${node.state === 'passed' ? 'Сдан' : 'Экзамен'}</span>`
         : '';
-      const card = node.current ? `<span class="lp-current-card">
-        <small>${isGate ? 'Экзамен' : 'Сейчас'} · ${isGate ? node.rating : node.minutes + ' мин'}</small>
-        <b>${esc(cardTitle)}</b>
-        <em>${isGate ? 'Начать экзамен' : 'Начать урок'} ${App.icon('arrowRight', 12)}</em>
-      </span>` : '';
       return `<button class="lp-node lp-node-${node.kind} is-${node.state} lane-${node.lane}" style="left:${(node.x / 340 * 100).toFixed(3)}%;top:${node.y}px" ${act}${disabled} aria-label="${esc(node.aria)}">
         ${node.current ? `<span class="lp-now">${isGate ? 'Экзамен' : 'Сейчас'}</span>` : ''}
         <span class="lp-node-btn"><span class="lp-node-ico">${main}</span>${badge ? `<span class="lp-node-badge">${badge}</span>` : ''}</span>
-        ${card}
         <span class="lp-node-tip"><b>${esc(label)}</b><small>${esc(meta)}</small></span>
         ${caption}
       </button>`;
@@ -1567,7 +1559,9 @@
         </div>`;
       } else {
         const nodes = section.nodes.map(nodeHtml).join('');
-        const trail = section.segments.map((segment) => `<path class="lp-seg-base is-${segment.state}" d="${segment.d}"/><path class="lp-seg is-${segment.state}" d="${segment.d}"/>`).join('');
+        // Duolingo-style map: the nodes themselves trace the path. The model
+        // still exposes segment geometry for tests, but no thick connector is
+        // drawn between lessons.
         const bonus = section.bonus.length ? `<div class="lp-bonus">
           <span class="lp-bonus-label">${App.icon('star', 13)} Бонусные испытания</span>
           <div class="lp-bonus-row">${section.bonus.map(function (item) {
@@ -1581,7 +1575,6 @@
           ? `<div class="lp-chapter-done">${App.icon('check', 14)}<span>Глава пройдена</span></div>`
           : '';
         body = `<div class="lp-track" style="height:${section.height}px">
-          <svg class="lp-trail" viewBox="0 0 340 ${section.height}" preserveAspectRatio="none" aria-hidden="true">${trail}</svg>
           ${nodes}
         </div>${bonus}${doneLine}`;
       }

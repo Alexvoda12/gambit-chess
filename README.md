@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.3.16-81b64c?style=flat-square" alt="Version 1.3.16">
-  <img src="https://img.shields.io/badge/versionCode-61-4aa8df?style=flat-square" alt="versionCode 61">
+  <img src="https://img.shields.io/badge/version-1.3.17-81b64c?style=flat-square" alt="Version 1.3.17">
+  <img src="https://img.shields.io/badge/versionCode-62-4aa8df?style=flat-square" alt="versionCode 62">
   <img src="https://img.shields.io/badge/Android-6.0%2B-3ddc84?style=flat-square" alt="Android 6.0+">
   <img src="https://img.shields.io/badge/play-offline-ff6b6b?style=flat-square" alt="Offline">
 </p>
@@ -262,7 +262,7 @@ gambit-chess/
 
 ## Version
 
-Current release: **1.3.16** (`versionCode 61`), package `com.gambit.chess`.
+Current release: **1.3.17** (`versionCode 62`), package `com.gambit.chess`.
 
 <p align="left">
   <img src="docs/screenshots/icon.png" alt="Gambit app icon" width="88">

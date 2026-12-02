@@ -77,9 +77,11 @@ function allNodes(model) {
   return model.sections.reduce((list, section) => list.concat(section.nodes), []);
 }
 
-check('lane pattern is a wave', [0, 1, 2, 3, 4].map(LP.laneAt).join(',') === '0,1,0,2,0',
-  [0, 1, 2, 3, 4].map(LP.laneAt).join(','));
+check('lane wave groups three nodes per side', [0, 1, 2, 3, 4, 5, 6, 7].map(LP.laneAt).join(',') === '0,1,1,1,0,2,2,2',
+  [0, 1, 2, 3, 4, 5, 6, 7].map(LP.laneAt).join(','));
 check('lane indices stay in range', Array.from({ length: 40 }, (_, i) => LP.laneAt(i)).every((lane) => lane >= 0 && lane <= 2));
+check('lane x values stay inside the design width', Array.from({ length: 40 }, (_, i) => LP.xAt(i)).every((x) => x >= LP.LANE_X[2] && x <= LP.LANE_X[1]));
+check('the node spacing stays compact', LP.GAP >= 72 && LP.GAP < 84, LP.GAP);
 check('tone cycle has seven colours', [0, 1, 2, 3, 4, 5, 6, 7].map(LP.toneAt).join(',') === 'green,blue,purple,gold,teal,red,orange,green');
 
 // ---- Empty course ----
@@ -97,13 +99,32 @@ check('all exams start locked', allNodes(model).filter((n) => n.kind === 'gate')
 check('bonus exams stay hidden before the mastery gate', model.sections.every((s) => s.bonus.length === 0));
 check('basics has seven lessons and no gate', model.sections[0].nodes.length === 7 && model.sections[0].nodes.every((n) => n.kind === 'lesson'));
 check('rules has seven lessons and a gate', model.sections[1].nodes.length === 8 && model.sections[1].nodes[7].kind === 'gate');
-check('first chapter height follows the node count', model.sections[0].height === 76 + 6 * 96 + 58, model.sections[0].height);
-check('second chapter height follows the node count', model.sections[1].height === 76 + 7 * 96 + 58, model.sections[1].height);
+check('first chapter height follows the node count', model.sections[0].height === 76 + 6 * 76 + 58, model.sections[0].height);
+check('second chapter height follows the node count', model.sections[1].height === 76 + 7 * 76 + 58, model.sections[1].height);
 check('segments connect consecutive nodes', model.sections[1].segments.length === 7 &&
-  model.sections[1].segments.every((seg) => /^M \d+ \d+ C /.test(seg.d)));
+  model.sections[1].segments.every((seg) => /^M -?\d+(?:\.\d+)? -?\d+(?:\.\d+)? C /.test(seg.d)));
 check('first segment is not marked done', model.sections[0].segments[0].state === 'todo');
-check('node x matches its lane', allNodes(model).every((n) => n.x === LP.LANE_X[n.lane]));
-check('node y follows the gap', model.sections[0].nodes.every((n, i) => n.y === 76 + i * 96));
+check('lesson x follows the smooth wave', model.sections.every((section) => section.nodes.every((node, i) => node.kind === 'gate' ? node.x === 170 : node.x === LP.xAt(i))));
+check('node y follows the gap', model.sections[0].nodes.every((n, i) => n.y === 76 + i * 76));
+check('consecutive lessons keep a gentle horizontal step', Math.max.apply(null, model.sections.flatMap((section) => { const lessons = section.nodes.filter((node) => node.kind === 'lesson'); return lessons.slice(1).map((node, i) => Math.abs(node.x - lessons[i].x)); })) <= 62);
+
+// Adjacent trail segments must share a tangent at the node between them.
+// The old vertical-tangent control points made a visible kink there.
+function segmentParts(d) {
+  const nums = d.match(/-?\d+(?:\.\d+)?/g).map(Number);
+  return { p0: [nums[0], nums[1]], c1: [nums[2], nums[3]], c2: [nums[4], nums[5]], p1: [nums[6], nums[7]] };
+}
+const parts = model.sections[0].segments.map((segment) => segmentParts(segment.d));
+const smoothJoints = parts.slice(1).every((part, i) => {
+  const prev = parts[i];
+  const node = prev.p1;
+  const v1 = [node[0] - prev.c2[0], node[1] - prev.c2[1]];
+  const v2 = [part.c1[0] - node[0], part.c1[1] - node[1]];
+  const cross = v1[0] * v2[1] - v1[1] * v2[0];
+  const dot = v1[0] * v2[0] + v1[1] * v2[1];
+  return Math.abs(cross) < 0.5 && dot > 0;
+});
+check('trail turns smoothly at every node', smoothJoints);
 
 const ids = allNodes(model).filter((n) => n.kind === 'lesson').map((n) => n.id);
 check('every lesson appears exactly once', ids.length === 55 && new Set(ids).size === 55);
