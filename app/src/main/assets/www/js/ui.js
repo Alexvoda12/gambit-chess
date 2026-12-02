@@ -88,7 +88,7 @@
     // Local WebView/file assets are packaged with the APK and must keep a clean
     // path; only the web build needs a query to defeat a stale browser cache.
     if (global.GambitNative || (typeof location !== 'undefined' && location.protocol === 'file:')) return path;
-    const version = (global.App && global.App.version) || '1.3.19';
+    const version = (global.App && global.App.version) || '1.3.21';
     return path + (path.indexOf('?') === -1 ? '?' : '&') + 'v=' + encodeURIComponent(version);
   }
 
@@ -114,7 +114,7 @@
   function avatarSVG(cfg) {
     cfg = cfg || {};
     if (cfg.src) {
-      return `<img class="avatar-img" src="${cfg.src}" alt="" aria-hidden="true" draggable="false">`;
+      return `<img class="avatar-img" src="${assetUrl(cfg.src)}" alt="" aria-hidden="true" draggable="false">`;
     }
     const skin = cfg.skin || '#eab68e';
     const shade = cfg.shade || '#d99f76';

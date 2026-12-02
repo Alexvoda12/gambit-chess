@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.3.20-81b64c?style=flat-square" alt="Version 1.3.20">
-  <img src="https://img.shields.io/badge/versionCode-65-4aa8df?style=flat-square" alt="versionCode 65">
+  <img src="https://img.shields.io/badge/version-1.3.21-81b64c?style=flat-square" alt="Version 1.3.21">
+  <img src="https://img.shields.io/badge/versionCode-66-4aa8df?style=flat-square" alt="versionCode 66">
   <img src="https://img.shields.io/badge/Android-6.0%2B-3ddc84?style=flat-square" alt="Android 6.0+">
   <img src="https://img.shields.io/badge/play-offline-ff6b6b?style=flat-square" alt="Offline">
 </p>
@@ -224,6 +224,7 @@ Main suites:
 | `lesson-close-test.js` | closing a lesson keeps refs clean and restores the map scroll |
 | `review-browser-test.js` | browser fallback game review |
 | `responsive-test.js` | phone / tablet / desktop layout rules |
+| `avatar-assets-test.js` | 16 upscaled RGBA portraits and their cache-busting |
 | `drop-animation-test.js` | drag-and-drop move handling |
 
 ---
@@ -262,7 +263,7 @@ gambit-chess/
 
 ## Version
 
-Current release: **1.3.20** (`versionCode 65`), package `com.gambit.chess`.
+Current release: **1.3.21** (`versionCode 66`), package `com.gambit.chess`.
 
 <p align="left">
   <img src="docs/screenshots/icon.png" alt="Gambit app icon" width="88">
