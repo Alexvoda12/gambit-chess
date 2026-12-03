@@ -13,6 +13,7 @@ Run these from the project root with Node.js in `PATH`.
 - `node tools/stats-test.js` — rating snapshot, archive completeness and game-deletion regression tests.
 - `node tools/puzzle-promotion-test.js` — puzzle promotion selection and alternative-mate regression tests.
 - `node tools/hint-test.js` — asynchronous hint worker, cancellation and UI-state regression tests.
+- `node tools/game-over-test.js` — result-modal delay, final-move label and confetti fade-out regression tests.
 - `node tools/perft.js` — move generator perft suite.
 - `node tools/validate-puzzles.js` — validates the built-in `PUZZLES` from `data.js` by default. A Lichess candidate file can be passed explicitly:
   `node tools/validate-puzzles.js path/to/puzzle_candidates.json path/to/puzzle_selected.json`

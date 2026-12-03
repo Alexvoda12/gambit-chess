@@ -587,6 +587,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .game-status .view-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px var(--gold); flex: 0 0 auto; }
 .game-status .view-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .game-status .status-new { color: var(--green-text); font-size: 10px; font-weight: 600; white-space: nowrap; }
+.game-status .status-final-move { color: var(--text); font-weight: 700; }
 .game-status .status-live { margin-left: auto; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 700; color: var(--green-text); padding: 2px 0 2px 6px; }
 .move-strip-row { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; min-width: 0; }
 .game-screen .move-strip-row { margin: 1px 2px 0; padding: 2px 2px; border: 1px solid var(--line); border-radius: 10px; background: rgba(var(--wash-rgb), .025); }
@@ -1260,8 +1261,12 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 
 /* confetti */
 .confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
-.confetti i { position: absolute; top: -10px; width: 7px; height: 10px; border-radius: 1px; opacity: .9; animation: confettiFall linear forwards; }
-@keyframes confettiFall { to { transform: translateY(110vh) rotate(540deg); opacity: .7; } }
+.confetti i { position: absolute; top: -10px; width: 7px; height: 10px; border-radius: 1px; opacity: .9; animation: confettiFall linear forwards; will-change: top, transform, opacity; }
+@keyframes confettiFall {
+  0% { top: -10px; opacity: .9; }
+  82% { opacity: .9; }
+  100% { top: calc(100% + 12px); transform: rotate(540deg); opacity: 0; }
+}
 
 /* splash */
 .splash { position: fixed; inset: 0; z-index: 200; background: radial-gradient(90% 60% at 50% 38%, var(--splash-a), var(--splash-b) 70%); display: flex; align-items: center; justify-content: center; transition: opacity .4s ease, visibility .4s; }

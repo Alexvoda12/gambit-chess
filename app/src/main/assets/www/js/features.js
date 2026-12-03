@@ -14,7 +14,31 @@
     agreement: 'Ничья по согласию', fifty: 'Правило 50 ходов', threefold: 'Троекратное повторение',
     material: 'Недостаточно материала', draw: 'Ничья', timeout: 'Время истекло'
   };
+  const PIECE_RU = { p: 'пешка', n: 'конь', b: 'слон', r: 'ладья', q: 'ферзь', k: 'король' };
+  const RESULT_REVEAL_MS = 1200;
+  const RESULT_REVEAL_FINAL_MS = 2400;
   const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+
+  function resultRevealDelay(reason) {
+    // A mate or stalemate is the one moment the player needs to study the
+    // final position: which piece delivered it and why the king has no moves.
+    return reason === 'checkmate' || reason === 'stalemate'
+      ? RESULT_REVEAL_FINAL_MS
+      : RESULT_REVEAL_MS;
+  }
+
+  function resultMoveLabel(move) {
+    if (!move || move.to == null) return '';
+    const piece = PIECE_RU[move.promotion || move.piece];
+    const to = typeof move.to === 'string' ? move.to : C.util.squareName(move.to);
+    return piece && to ? `${piece} ${to}` : '';
+  }
+
+  function statusFinalMove(reason, move) {
+    return reason === 'checkmate' || reason === 'stalemate'
+      ? resultMoveLabel(move)
+      : '';
+  }
   const REPORT_CATEGORIES = [
     { id: 'brilliant', label: 'Блестящие', short: '!!', tone: 'brilliant' },
     { id: 'great', label: 'Сильные', short: '!', tone: 'great' },
@@ -378,6 +402,7 @@
       this.crownsImproved = false;
       this.endReason = '';
       this._saveTimer = 0;
+      this.resultTimer = 0;
       this._onVisibility = null;
       this._bgPaused = false;
       this._bgShouldResume = false;
@@ -622,6 +647,7 @@
       this.cancelBotSearch();
       this.cancelHint();
       if (this.hintTimer) { clearTimeout(this.hintTimer); this.hintTimer = null; }
+      if (this.resultTimer) { clearTimeout(this.resultTimer); this.resultTimer = 0; }
       this.crownFxTimers.forEach((t) => clearTimeout(t));
       this.crownFxTimers = [];
       this.crownFxQueue = [];
@@ -637,6 +663,7 @@
       this.clearBotTimer();
       this.cancelBotSearch();
       this.cancelHint();
+      if (this.resultTimer) { clearTimeout(this.resultTimer); this.resultTimer = 0; }
       if (this.screen && !this.screen.el.dataset.closed) this.screen.close(immediate);
       if (App.ui.gameScreen === this) App.ui.gameScreen = null;
     }
@@ -956,7 +983,8 @@
         return;
       }
       if (this.over) {
-        host.innerHTML = `${App.icon(this.resultToken === '1-0' || this.resultToken === '0-1' ? 'trophy' : 'handshake', 15)} ${esc(this.finalText || 'Партия завершена')}`;
+        const finalMove = statusFinalMove(this.endReason, this.lastMove);
+        host.innerHTML = `${App.icon(this.resultToken === '1-0' || this.resultToken === '0-1' ? 'trophy' : 'handshake', 15)} ${esc(this.finalText || 'Партия завершена')}${finalMove ? ` · <span class="status-final-move">${esc(finalMove)}</span>` : ''}`;
         return;
       }
       if (this.hintLoading) {
@@ -1861,14 +1889,18 @@
       App.save();
       this.renderAll(false);
       const status = $('#gameStatus', this.screen.el);
-      if (status) status.innerHTML = `${App.icon(icon, 15)} ${esc(this.finalText)}`;
+      const finalMove = statusFinalMove(reason, this.lastMove);
+      if (status) status.innerHTML = `${App.icon(icon, 15)} ${esc(this.finalText)}${finalMove ? ` · <span class="status-final-move">${esc(finalMove)}</span>` : ''}`;
       if (this.mode === 'local') this.sound(draw ? 'draw' : 'win');
       else this.sound(score === 1 ? 'win' : score === 0 ? 'lose' : 'draw');
       if (!(opts && opts.silent)) {
-        setTimeout(() => {
+        if (this.resultTimer) clearTimeout(this.resultTimer);
+        this.resultTimer = setTimeout(() => {
+          this.resultTimer = 0;
+          if (!this.active) return;
           if (this.isExam) this.showExamResult(score, draw, title, icon, tone);
           else this.showGameOver(score, draw, title, icon, tone);
-        }, 620);
+        }, resultRevealDelay(reason));
       }
     }
 
@@ -2253,6 +2285,8 @@
     }
   }
 
+  App.resultRevealDelay = resultRevealDelay;
+  App.resultMoveLabel = resultMoveLabel;
   App.GameScreen = GameScreen;
 
   App.startGame = function () {
