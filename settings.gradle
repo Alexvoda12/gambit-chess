@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = 'gambit-chess'
 include ':app'
+include ':wear'

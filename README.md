@@ -12,6 +12,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/version-1.3.25-81b64c?style=flat-square" alt="Version 1.3.25">
   <img src="https://img.shields.io/badge/versionCode-70-4aa8df?style=flat-square" alt="versionCode 70">
+  <img src="https://img.shields.io/badge/Wear%20OS-0.2.0-4285f4?style=flat-square" alt="Wear OS 0.2.0">
   <img src="https://img.shields.io/badge/Android-6.0%2B-3ddc84?style=flat-square" alt="Android 6.0+">
   <img src="https://img.shields.io/badge/play-offline-ff6b6b?style=flat-square" alt="Offline">
 </p>
@@ -65,6 +66,15 @@
 
 <p align="center"><sub>Appearance offers three interface palettes (warm, light, dark) next to the board and piece themes. The light and dark palettes pair with the paper and obsidian boards.</sub></p>
 
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/wear-home.png" alt="Native Wear OS board with one menu button"></td>
+    <td width="50%"><img src="docs/screenshots/wear-menu.png" alt="Native Wear OS menu"></td>
+  </tr>
+</table>
+
+<p align="center"><sub>Native Wear OS build: a full board that stays inside the round display, tap-tap moves with a 4×4 auto-zoom, and one large menu button under the board.</sub></p>
+
 Desktop uses a chess.com-style layout: a left navigation rail with icons and labels side by
 side, wide multi-column content, player strips above and below the board, and a move panel
 on the right.
@@ -77,6 +87,8 @@ board-left / panel-right.
 
 - **Play offline** against 20+ bots with a difficulty slider, clocks, hints, arrows and
   a full move history.
+- **Native Wear OS build** for round watches: tap-tap moves, 4×4 auto-zoom, haptics,
+  ambient mode and the same Gambit pieces, with no WebView or phone required.
 - **Course**: 10 chapters, 55 lessons and 9 exams, gated by bot victories, plus two
   bonus bosses (Anna 1950 and Alexander 2800). The lessons are laid out as a winding
   Duolingo/chess.com-style map with a coach header, chapter banners, chess-piece nodes,
@@ -197,6 +209,37 @@ You can also open the project in Android Studio and use **Build > Build App Bund
 
 ---
 
+## Wear OS
+
+The `wear` module is a native Wear OS app with package `com.gambit.chess.wear`.
+It is standalone: no phone, WebView, or network is required.
+
+```bash
+export ANDROID_HOME=$HOME/Android/Sdk
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk
+./gradlew :wear:assembleDebug
+adb install -r wear/build/outputs/apk/debug/wear-debug.apk
+```
+
+Signed release:
+
+```bash
+./gradlew :wear:assembleRelease
+adb install -r wear/build/outputs/apk/release/wear-release.apk
+```
+
+Controls: tap a piece, then tap a destination. Selecting a piece zooms to a
+4×4 window with large legal-move dots; back returns to the full board. A single
+**Меню** button under the board opens new game, difficulty, colour, flip, full
+board, undo, resign and close. The watch vibrates on every move and supports
+ambient mode.
+
+The watch build is tuned for the Samsung Galaxy Watch7 (`SM-L715F`, 498×498
+round, `armeabi-v7a`) and bundles a 32-bit Stockfish binary. See
+[`wear/README.md`](wear/README.md) for architecture and engine notes.
+
+---
+
 ## Tests
 
 All tests run with Node.js and need no network:
@@ -228,6 +271,7 @@ Main suites:
 | `avatar-assets-test.js` | 16 upscaled RGBA portraits and their cache-busting |
 | `notifications-test.js` | streak reminder timing, escalation copy and Android permission flow |
 | `drop-animation-test.js` | drag-and-drop move handling |
+| `wear-test.js` | native Wear OS module, round layout, tap-tap/zoom, menu, engine ABIs, haptics and ambient support |
 
 ---
 
@@ -245,6 +289,11 @@ gambit-chess/
 │       ├── js/                  # engine, UI, lessons, review, features
 │       ├── fonts/ and img/      # offline fonts, pieces, avatars, flags
 │       └── *.json               # puzzles, lessons, review templates
+├── wear/                        # native Wear OS app (com.gambit.chess.wear)
+│   ├── src/main/java/           # MainActivity, GameController, ChessView, engine
+│   ├── src/main/jniLibs/        # 32-bit ARM + x86_64 Stockfish binaries
+│   ├── src/main/assets/         # night piece art
+│   └── README.md                # watch build, controls and engine notes
 ├── docs/screenshots/            # screenshots used in this README
 ├── tools/                       # Node test harness and helpers
 ├── design/                      # icon sources (SVG) and design assets
@@ -265,7 +314,9 @@ gambit-chess/
 
 ## Version
 
-Current release: **1.3.25** (`versionCode 70`), package `com.gambit.chess`.
+Current phone release: **1.3.25** (`versionCode 70`), package `com.gambit.chess`.
+
+Current watch release: **0.2.0** (`versionCode 2`), package `com.gambit.chess.wear`.
 
 <p align="left">
   <img src="docs/screenshots/icon.png" alt="Gambit app icon" width="88">
