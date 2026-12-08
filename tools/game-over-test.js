@@ -56,7 +56,7 @@ check('promotion uses the promoted piece in the label',
 check('missing last move does not print a label', App.resultMoveLabel(null) === '');
 
 check('confetti has a finite fade-out animation', /forwards/.test(css) && /animation:\s*confettiFall[^;]*forwards/.test(css));
-check('confetti crosses the whole result card', /top:\s*calc\(100%\s*\+\s*12px\)/.test(confettiBlock), confettiBlock);
+check('confetti travels far enough to clear a tall result card', /translateY\(220vh\)/.test(confettiBlock), confettiBlock);
 check('confetti ends fully transparent', /opacity:\s*0\s*;/.test(confettiBlock), confettiBlock);
 check('the old viewport-sized fall is gone', !/translateY\(110vh\)/.test(css));
 

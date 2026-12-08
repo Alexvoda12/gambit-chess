@@ -54,6 +54,13 @@ final class GambitNotifications {
     private static final int COLOR_ORANGE = Color.rgb(240, 185, 59);
     private static final int COLOR_RED = Color.rgb(232, 93, 74);
 
+    // AlarmManager work is relatively expensive. A move or a clock tick may
+    // sync the same streak data dozens of times, so only rebuild the schedule
+    // when something that affects the reminders actually changed. The first
+    // sync of every process still runs, which restores alarms after a
+    // force-stop killed them.
+    private static boolean syncedThisProcess = false;
+
     private GambitNotifications() {}
 
     static SharedPreferences prefs(Context context) {
@@ -108,20 +115,41 @@ final class GambitNotifications {
             anchor = todayKey();
         }
 
+        boolean enabled = data.optBoolean("enabled", true);
+        int streak = Math.max(0, data.optInt("streak", 0));
+        int bestStreak = Math.max(0, data.optInt("bestStreak", 0));
+        int lessonsDone = Math.max(0, data.optInt("lessonsDone", 0));
+        int puzzlesSolved = Math.max(0, data.optInt("puzzlesSolved", 0));
+        int rating = Math.max(0, data.optInt("rating", 1200));
+
+        boolean firstProcessSync = !syncedThisProcess;
+        boolean scheduleChanged = firstProcessSync
+                || p.getBoolean("enabled", true) != enabled
+                || !name.equals(p.getString("name", "Игрок"))
+                || p.getInt("streak", 0) != streak
+                || p.getInt("bestStreak", 0) != bestStreak
+                || !nextLast.equals(previousLast)
+                || !anchor.equals(p.getString("anchorDate", ""))
+                || p.getInt("lessonsDone", 0) != lessonsDone
+                || p.getInt("puzzlesSolved", 0) != puzzlesSolved
+                || p.getInt("rating", 1200) != rating;
+
         p.edit()
-                .putBoolean("enabled", data.optBoolean("enabled", true))
+                .putBoolean("enabled", enabled)
                 .putString("name", name)
-                .putInt("streak", Math.max(0, data.optInt("streak", 0)))
-                .putInt("bestStreak", Math.max(0, data.optInt("bestStreak", 0)))
+                .putInt("streak", streak)
+                .putInt("bestStreak", bestStreak)
                 .putString("lastSolve", nextLast)
                 .putString("anchorDate", anchor)
-                .putInt("lessonsDone", Math.max(0, data.optInt("lessonsDone", 0)))
-                .putInt("puzzlesSolved", Math.max(0, data.optInt("puzzlesSolved", 0)))
-                .putInt("rating", Math.max(0, data.optInt("rating", 1200)))
+                .putInt("lessonsDone", lessonsDone)
+                .putInt("puzzlesSolved", puzzlesSolved)
+                .putInt("rating", rating)
                 .putLong("lastSyncAt", System.currentTimeMillis())
                 .apply();
 
-        if (!isEnabled(context)) {
+        if (!scheduleChanged) return;
+        syncedThisProcess = true;
+        if (!enabled) {
             cancelAll(context);
             return;
         }

@@ -111,7 +111,9 @@
     const curCenter = curRect.left - hostRect.left + host.scrollLeft + curRect.width / 2;
     const target = Math.max(0, curCenter - host.clientWidth / 2);
     try {
-      if (instant) host.scrollLeft = target;
+      // Smooth scrolling is a compositor animation that can stutter on a
+      // weak phone; the strip still lands on the same chip instantly.
+      if (instant || (App.perf && App.perf.low)) host.scrollLeft = target;
       else host.scrollTo({ left: target, behavior: 'smooth' });
     } catch (e) { host.scrollLeft = target; }
   }
@@ -960,12 +962,15 @@
       const shouldScroll = host.dataset.logPly !== String(currentPly) || grew;
       host.dataset.logPly = String(currentPly);
       if (shouldScroll) {
-        if (cur) {
-          try { cur.scrollIntoView({ block: 'nearest' }); } catch (e) {}
-        } else if (currentPly === 0) {
-          try { host.scrollTop = 0; } catch (e) {}
-        } else {
+        // A live move always targets the last row. Writing scrollTop directly
+        // avoids scrollIntoView's layout walk on every move; history scrubbing
+        // still uses the nearest-row behavior.
+        if (currentPly >= h.length) {
           try { host.scrollTop = host.scrollHeight; } catch (e) {}
+        } else if (cur) {
+          try { cur.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+        } else {
+          try { host.scrollTop = 0; } catch (e) {}
         }
       }
     }
@@ -1045,9 +1050,10 @@
         check: checkSq,
         hint: viewing ? null : this.hint,
         arrows: viewing ? [] : this.arrows,
-        // Live moves reuse the existing piece elements as well, so the board
-        // does not have to re-create every piece and its SVG markup.
-        preservePieces: viewing || !!animate,
+        // Reuse piece elements on every live update. This is independent of
+        // the animation setting: turning animations off must not force a full
+        // 32-piece DOM rebuild on each move.
+        preservePieces: true,
         animate: !!(animate && !viewing && App.state.settings.animate),
         onSelect: (sq) => {
           if (this.viewPly != null) return;
@@ -1166,6 +1172,9 @@
       // Paint the board first so the piece animation starts without waiting
       // for storage, sound or the rest of the side panels.
       this.renderAll(true);
+      if (global.GambitPerf && global.GambitPerf.startFrameProbe) {
+        global.GambitPerf.startFrameProbe();
+      }
       // A human move is activity. Ignore the bot's automatic replies so simply
       // opening a game as Black does not light the flame without the player.
       if (this.mode === 'local' || mover === this.playerColor) {
@@ -1783,11 +1792,15 @@
       // synchronous. Coalesce those writes and let the move animation finish
       // first, otherwise the drop can hitch on weaker phones.
       if (this._saveTimer) clearTimeout(this._saveTimer);
+      // The archive write serializes the whole state. On a weak phone, doing
+      // that right after every move steals frames from the piece animation;
+      // flushSaved() still writes immediately when the app goes to background.
+      const delay = App.perf && App.perf.low ? 900 : 320;
       this._saveTimer = setTimeout(() => {
         this._saveTimer = 0;
         if (this.over || !this.game.history.length) return;
         this.syncRecord('open');
-      }, 320);
+      }, delay);
     }
 
     flushSaved() {
@@ -2145,7 +2158,8 @@
           ${App.crownsHTML(this.earnedCrowns, 'lg')}
           <span><b>${this.crownsImproved ? 'Новый рекорд!' : 'Короны за мат'}</b><small>Лучший результат: ${this.bestCrowns} ${App.crownWord(this.bestCrowns)}</small></span>
         </div>` : '';
-      const confetti = (!draw && score === 1 && App.state.settings.confetti) ? `<div class="confetti">${Array.from({ length: 26 }).map((_, i) => `<i style="left:${Math.random() * 100}%;background:${['#f0b93b', '#81b64c', '#4aa8df', '#e88948', '#b9a9ff'][i % 5]};animation-duration:${1.6 + Math.random() * 1.4}s;animation-delay:${Math.random() * .7}s;transform:rotate(${Math.random() * 360}deg)"></i>`).join('')}</div>` : '';
+      const confettiCount = App.perf && App.perf.low ? 12 : 26;
+      const confetti = (!draw && score === 1 && App.state.settings.confetti) ? `<div class="confetti">${Array.from({ length: confettiCount }).map((_, i) => `<i style="left:${Math.random() * 100}%;background:${['#f0b93b', '#81b64c', '#4aa8df', '#e88948', '#b9a9ff'][i % 5]};animation-duration:${1.6 + Math.random() * 1.4}s;animation-delay:${Math.random() * .7}s;transform:rotate(${Math.random() * 360}deg)"></i>`).join('')}</div>` : '';
       const willReview = !!(global.ChessyReview && this.record && Array.isArray(this.record.moves) && this.record.moves.length);
       const initialCoach = willReview ? 'Тренер разбирает партию…' : 'Разбор пока недоступен. Вы можете посмотреть партию по ходам.';
       const meW = this.mode === 'bot' && this.playerColor === 'w';
@@ -2245,8 +2259,9 @@
       const passed = score === 1;
       const chapterIndex = D.LESSON_CHAPTERS.findIndex((chapter) => chapter.id === this.examChapterId);
       const nextChapter = D.LESSON_CHAPTERS[chapterIndex + 1] || null;
+      const confettiCount = App.perf && App.perf.low ? 12 : 24;
       const confetti = passed && App.state.settings.confetti
-        ? `<div class="confetti">${Array.from({ length: 24 }).map((_, i) => `<i style="left:${Math.random() * 100}%;background:${['#f0b93b', '#81b64c', '#4aa8df', '#e88948', '#b9a9ff'][i % 5]};animation-duration:${1.6 + Math.random() * 1.2}s;animation-delay:${Math.random() * .6}s;transform:rotate(${Math.random() * 360}deg)"></i>`).join('')}</div>`
+        ? `<div class="confetti">${Array.from({ length: confettiCount }).map((_, i) => `<i style="left:${Math.random() * 100}%;background:${['#f0b93b', '#81b64c', '#4aa8df', '#e88948', '#b9a9ff'][i % 5]};animation-duration:${1.6 + Math.random() * 1.2}s;animation-delay:${Math.random() * .6}s;transform:rotate(${Math.random() * 360}deg)"></i>`).join('')}</div>`
         : '';
       const body = `
         <div class="exam-result-card ${passed ? 'passed' : 'failed'}">

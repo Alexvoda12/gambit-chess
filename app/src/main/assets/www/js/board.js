@@ -189,16 +189,24 @@
         const vr = Math.floor(i / 8), vc = i % 8;
         const [file, row] = this._boardCoords(vc, vr);
         const name = FILES[file] + (8 - row);
-        el.className = 'sq ' + ((vr + vc) % 2 === 0 ? 'light' : 'dark');
+        // Build the complete class string once and write it only when this
+        // square actually changed. Reassigning className on all 64 squares
+        // after every move forced a style recalculation even on squares that
+        // were untouched.
+        let cls = 'sq ' + ((vr + vc) % 2 === 0 ? 'light' : 'dark');
+        if (last && (last.from === name || last.to === name)) cls += ' last';
+        if (selected === name) cls += ' selected';
+        if (o.hint && o.hint.from === name) cls += ' hint-from';
+        if (checkSq === name) cls += ' check';
+        for (const mark of marks) {
+          if (mark && mark.square === name) cls += ' mark mark-' + (mark.tone || 'focus');
+        }
+        if (el.dataset.state !== cls) {
+          el.className = cls;
+          el.dataset.state = cls;
+        }
         el.dataset.square = name;
         squareMap.set(name, el);
-        if (last && (last.from === name || last.to === name)) el.classList.add('last');
-        if (selected === name) el.classList.add('selected');
-        if (o.hint && o.hint.from === name) el.classList.add('hint-from');
-        if (checkSq === name) el.classList.add('check');
-        for (const mark of marks) {
-          if (mark && mark.square === name) el.classList.add('mark', 'mark-' + (mark.tone || 'focus'));
-        }
         if (legalSet.has(name) && o.showLegal !== false) {
           const dot = document.createElement('i');
           dot.className = captureSet.has(name) ? 'capture-ring' : 'dot';
@@ -438,29 +446,34 @@
         }
       }
 
-      const frag = document.createDocumentFragment();
       const piecePositions = [];
+      const keep = new Set();
       for (const p of data) {
         let el = reuse.get(p.name);
         if (!el) {
           el = document.createElement('div');
           el.className = 'board-piece';
           el.innerHTML = U.pieceSVG(p.type, p.color, this.options.theme);
+          this.piecesEl.appendChild(el);
         } else if (el.dataset.type !== p.type || el.dataset.color !== p.color) {
           el.innerHTML = U.pieceSVG(p.type, p.color, this.options.theme);
         }
+        keep.add(el);
         el.dataset.square = p.name;
         el.dataset.type = p.type;
         el.dataset.color = p.color;
         el.style.left = (p.vc * 12.5) + '%';
         el.style.top = (p.vr * 12.5) + '%';
-        frag.appendChild(el);
         p.el = el;
         piecePositions.push(p);
       }
 
-      this.piecesEl.innerHTML = '';
-      this.piecesEl.appendChild(frag);
+      // Reused pieces stay attached. Detaching and re-inserting all 32 pieces
+      // on every move made the browser recalculate layout and repaint the
+      // whole board on weak phones.
+      for (const old of Object.values(oldPieces)) {
+        if (!keep.has(old) && old.parentNode === this.piecesEl) old.remove();
+      }
       this.pieces = piecePositions;
 
       if (ghost) {

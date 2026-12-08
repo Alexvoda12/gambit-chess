@@ -105,6 +105,13 @@ check('sync includes streak, last day, lessons and rating',
 check('sync runs at boot', /App\.updateChrome\(\);\s*App\.syncNotifications\(\)/.test(js));
 check('sync runs after activity', /App\.updateChrome\(\);\s*App\.syncNotifications\(\);\s*return true/.test(js));
 check('sync runs when the app goes to background', /global\.appPause = function \(\) \{\s*App\.syncNotifications\(\)/.test(js));
+check('unchanged sync skips expensive alarm rescheduling',
+  /boolean scheduleChanged = firstProcessSync/.test(notify)
+  && /if \(!scheduleChanged\) return;/.test(notify)
+  && /private static boolean syncedThisProcess/.test(notify));
+check('first sync in a process restores alarms after force-stop',
+  /boolean firstProcessSync = !syncedThisProcess/.test(notify)
+  && /syncedThisProcess = true/.test(notify));
 check('turning the toggle on requests permission', /key === 'notifications'\) App\.syncNotifications\(s\.settings\.notifications\)/.test(js));
 check('permission denial disables the toggle', /gambitNotificationPermission/.test(js) && /settings\.notifications = false/.test(js));
 check('bell icon exists in the inline icon set', /bell: '<path/.test(ui));

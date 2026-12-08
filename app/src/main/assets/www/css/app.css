@@ -1261,11 +1261,11 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 
 /* confetti */
 .confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
-.confetti i { position: absolute; top: -10px; width: 7px; height: 10px; border-radius: 1px; opacity: .9; animation: confettiFall linear forwards; will-change: top, transform, opacity; }
+.confetti i { position: absolute; top: -10px; width: 7px; height: 10px; border-radius: 1px; opacity: .9; animation: confettiFall linear forwards; will-change: transform, opacity; }
 @keyframes confettiFall {
-  0% { top: -10px; opacity: .9; }
+  0% { opacity: .9; }
   82% { opacity: .9; }
-  100% { top: calc(100% + 12px); transform: rotate(540deg); opacity: 0; }
+  100% { transform: translateY(220vh) rotate(540deg); opacity: 0; }
 }
 
 /* splash */
@@ -2503,4 +2503,59 @@ img.piece-svg { display: block; object-fit: contain; user-select: none; -webkit-
     right: auto;
     transform: rotate(-8deg);
   }
+}
+
+/* ---------- low-end rendering budget ----------
+   These overrides only appear on devices that GambitPerf classifies as weak
+   or that fail the real-frame probe. Layout, colours, pieces and controls stay
+   identical; expensive blur/shadow/filter effects are replaced with cheaper
+   equivalents so the board remains smooth. */
+html.perf-low .topbar,
+html.perf-low .tabbar,
+html.perf-low .overlay-backdrop,
+html.perf-low .puzzle-solved {
+  backdrop-filter: none;
+}
+html.perf-low .topbar {
+  background: linear-gradient(180deg, rgba(var(--bg-rgb), .99) 30%, rgba(var(--bg-rgb), .95) 75%, rgba(var(--bg-rgb), .78));
+}
+html.perf-low .board-piece .piece-svg,
+html.perf-low .board-arrows path,
+html.perf-low .pv-board .sq .piece-svg,
+html.perf-low .lp-go-piece,
+html.perf-low .lp-node .lp-piece,
+html.perf-low .hero-ico-play img,
+html.perf-low .crown-fx-item,
+html.perf-low .splash-logo,
+html.perf-low .lp-chapter.is-active .lp-chapter-art,
+html.perf-low .lp-chapter.is-locked .lp-chapter-art {
+  filter: none;
+}
+/* Locked pieces still need their silhouette; only the shadow is dropped. */
+html.perf-low .lp-node.is-locked .lp-piece {
+  filter: brightness(0) invert(1);
+}
+html.perf-low .lp-chapter.is-locked .lp-chapter-art {
+  filter: grayscale(1);
+}
+html.perf-low .lesson-node.current,
+html.perf-low .course-next-card,
+html.perf-low .chapter-card.active {
+  animation: none;
+}
+html.perf-low .btn:active,
+html.perf-low .lp-go:active {
+  filter: none;
+}
+html.perf-low .page,
+html.perf-low .screen,
+html.perf-low .sheet,
+html.perf-low .modal {
+  animation-duration: .12s;
+}
+html.perf-low .board-piece .piece-svg {
+  transition-duration: .1s;
+}
+html.perf-low .card {
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .16);
 }

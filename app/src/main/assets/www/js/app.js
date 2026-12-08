@@ -3,7 +3,7 @@
   'use strict';
   const App = {
     KEY: 'gambit_state_v2',
-    version: '1.3.24',
+    version: '1.3.25',
     U: global.GambitUI,
     D: global.GambitData,
     C: global.ChessEngine,
@@ -14,6 +14,7 @@
     ui: { tab: 'home', screens: [], layers: [], game: null, booted: false, botPickerDraft: null, homeStamp: 0 }
   };
   global.App = App;
+  App.perf = global.GambitPerf ? global.GambitPerf.state : { low: false, source: 'none' };
 
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
