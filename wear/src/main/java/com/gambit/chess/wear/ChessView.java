@@ -249,7 +249,7 @@ final class ChessView extends View {
     }
 
     private void drawBoard(Canvas canvas) {
-        int span = game.getSelected() != null ? 4 : 8;
+        int span = windowSpan();
         int startFile = windowStartFile(span);
         int startRank = windowStartRank(span);
         float cell = boardSize / span;
@@ -616,7 +616,7 @@ final class ChessView extends View {
 
     private void handleBoardTap(float x, float y) {
         if (game.isBotThinking() || game.isGameOver()) return;
-        int span = game.getSelected() != null ? 4 : 8;
+        int span = windowSpan();
         int startFile = windowStartFile(span);
         int startRank = windowStartRank(span);
         float cell = boardSize / span;
@@ -658,18 +658,62 @@ final class ChessView extends View {
         game.clearSelection();
     }
 
+    /**
+     * Keep the big 4x4 target for short-range pieces, but open the window
+     * when a bishop, rook, queen or long pawn move needs a farther square.
+     * The window always contains the selected piece and every legal target.
+     */
+    private int windowSpan() {
+        Square selected = game.getSelected();
+        if (selected == null) return 8;
+        int minFile = displayFile(selected);
+        int maxFile = minFile;
+        int minRank = displayRank(selected);
+        int maxRank = minRank;
+        for (Move move : game.getSelectedMoves()) {
+            int file = displayFile(move.getTo());
+            int rank = displayRank(move.getTo());
+            if (file < minFile) minFile = file;
+            if (file > maxFile) maxFile = file;
+            if (rank < minRank) minRank = rank;
+            if (rank > maxRank) maxRank = rank;
+        }
+        int needed = Math.max(maxFile - minFile + 1, maxRank - minRank + 1);
+        return Math.max(4, Math.min(8, needed));
+    }
+
     private int windowStartFile(int span) {
         Square selected = game.getSelected();
         if (selected == null || span >= 8) return 0;
         int display = displayFile(selected);
-        return Math.max(0, Math.min(8 - span, display - span / 2));
+        int start = Math.max(0, Math.min(8 - span, display - span / 2));
+        int min = display;
+        int max = display;
+        for (Move move : game.getSelectedMoves()) {
+            int file = displayFile(move.getTo());
+            if (file < min) min = file;
+            if (file > max) max = file;
+        }
+        if (start > min) start = min;
+        if (start + span - 1 < max) start = max - span + 1;
+        return Math.max(0, Math.min(8 - span, start));
     }
 
     private int windowStartRank(int span) {
         Square selected = game.getSelected();
         if (selected == null || span >= 8) return 0;
         int display = displayRank(selected);
-        return Math.max(0, Math.min(8 - span, display - span / 2));
+        int start = Math.max(0, Math.min(8 - span, display - span / 2));
+        int min = display;
+        int max = display;
+        for (Move move : game.getSelectedMoves()) {
+            int rank = displayRank(move.getTo());
+            if (rank < min) min = rank;
+            if (rank > max) max = rank;
+        }
+        if (start > min) start = min;
+        if (start + span - 1 < max) start = max - span + 1;
+        return Math.max(0, Math.min(8 - span, start));
     }
 
     private int displayFile(Square square) {

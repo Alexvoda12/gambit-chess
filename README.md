@@ -12,7 +12,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/version-1.3.25-81b64c?style=flat-square" alt="Version 1.3.25">
   <img src="https://img.shields.io/badge/versionCode-70-4aa8df?style=flat-square" alt="versionCode 70">
-  <img src="https://img.shields.io/badge/Wear%20OS-0.2.0-4285f4?style=flat-square" alt="Wear OS 0.2.0">
+  <img src="https://img.shields.io/badge/Wear%20OS-0.2.1-4285f4?style=flat-square" alt="Wear OS 0.2.1">
   <img src="https://img.shields.io/badge/Android-6.0%2B-3ddc84?style=flat-square" alt="Android 6.0+">
   <img src="https://img.shields.io/badge/play-offline-ff6b6b?style=flat-square" alt="Offline">
 </p>
@@ -71,9 +71,12 @@
     <td width="50%"><img src="docs/screenshots/wear-home.png" alt="Native Wear OS board with one menu button"></td>
     <td width="50%"><img src="docs/screenshots/wear-menu.png" alt="Native Wear OS menu"></td>
   </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/screenshots/wear-long-range.png" alt="Bishop selected with every long-range destination reachable" width="52%"></td>
+  </tr>
 </table>
 
-<p align="center"><sub>Native Wear OS build: a full board that stays inside the round display, tap-tap moves with a 4×4 auto-zoom, and one large menu button under the board.</sub></p>
+<p align="center"><sub>Native Wear OS build: a full board that stays inside the round display, tap-tap moves with 4×4 zoom for short-range pieces, an expanded window for bishops, rooks, queens and long pawn moves, and one large menu button under the board.</sub></p>
 
 Desktop uses a chess.com-style layout: a left navigation rail with icons and labels side by
 side, wide multi-column content, player strips above and below the board, and a move panel
@@ -229,7 +232,9 @@ adb install -r wear/build/outputs/apk/release/wear-release.apk
 ```
 
 Controls: tap a piece, then tap a destination. Selecting a piece zooms to a
-4×4 window with large legal-move dots; back returns to the full board. A single
+4×4 window with large legal-move dots; bishops, rooks, queens and long pawn
+moves expand it so every legal destination is reachable. Back returns to the
+full board. A single
 **Меню** button under the board opens new game, difficulty, colour, flip, full
 board, undo, resign and close. The watch vibrates on every move and supports
 ambient mode.
@@ -316,7 +321,7 @@ gambit-chess/
 
 Current phone release: **1.3.25** (`versionCode 70`), package `com.gambit.chess`.
 
-Current watch release: **0.2.0** (`versionCode 2`), package `com.gambit.chess.wear`.
+Current watch release: **0.2.1** (`versionCode 3`), package `com.gambit.chess.wear`.
 
 <p align="left">
   <img src="docs/screenshots/icon.png" alt="Gambit app icon" width="88">

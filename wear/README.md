@@ -12,6 +12,8 @@ can be installed with `adb install -r`.
 - **Tap a piece, then tap a destination.** There is no drag gesture.
 - Selecting a piece zooms to a **4×4 window** around it. The legal moves are
   shown as large dots.
+- Bishops, rooks, queens and long pawn moves expand that window when needed,
+  so every legal destination stays reachable instead of being cut off.
 - Tap the same piece again, swipe back, or press the watch's back button to
   return to the full 8×8 board.
 - One large **Меню** button sits under the board. It opens all actions:
@@ -87,6 +89,6 @@ suite remains available through `for t in tools/*-test.js; do node "$t"; done`.
 
 ## Version
 
-Current watch build: **0.2.0** (`versionCode 2`), package
+Current watch build: **0.2.1** (`versionCode 3`), package
 `com.gambit.chess.wear`. The phone app keeps its own version and package
 (`com.gambit.chess`).

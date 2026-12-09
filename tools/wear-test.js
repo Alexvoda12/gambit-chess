@@ -32,8 +32,8 @@ const versionCode = (gradle.match(/versionCode\s+(\d+)/) || [])[1];
 
 check('wear module is included', read('settings.gradle').includes("include ':wear'"));
 check('wear package is com.gambit.chess.wear', gradle.includes("applicationId 'com.gambit.chess.wear'"));
-check('wear version is 0.2.0', versionName === '0.2.0', versionName);
-check('wear versionCode is 2', versionCode === '2', versionCode);
+check('wear version is 0.2.1', versionName === '0.2.1', versionName);
+check('wear versionCode is 3', versionCode === '3', versionCode);
 check('wear minSdk is 30', /minSdk\s+30/.test(gradle));
 check('wear target/compile SDK is 34', /targetSdk\s+34/.test(gradle) && /compileSdk\s+34/.test(gradle));
 check('wear builds only watch ABIs', /abiFilters\s+'armeabi-v7a',\s*'x86_64'/.test(gradle));
@@ -65,7 +65,9 @@ check('board is sized for the round display', /Math\.min\(width, height\) \* 0\.
 check('board is not hidden behind a dialog', view.includes('boardSize') && view.includes('isBoardPoint'));
 check('tap-tap selection exists', view.includes('onTouchEvent') && view.includes('handleBoardTap')
   && view.includes('game.select(square)'));
-check('auto-zoom uses a 4x4 window', /span = game\.getSelected\(\) != null \? 4 : 8/.test(view)
+check('auto-zoom reaches every legal target', view.includes('private int windowSpan()')
+  && view.includes('Math.max(4, Math.min(8, needed))')
+  && view.includes('game.getSelectedMoves()')
   && view.includes('windowStartFile') && view.includes('windowStartRank'));
 check('legal move dots are drawn', view.includes('getSelectedMoves') && view.includes('drawTarget')
   && view.includes('drawCircle'));
@@ -119,6 +121,7 @@ check('watch README documents controls and build', readme.includes('Tap a piece,
 
 check('watch docs screenshot exists', exists('docs/screenshots/wear-home.png'));
 check('watch menu screenshot exists', exists('docs/screenshots/wear-menu.png'));
+check('watch long-range screenshot exists', exists('docs/screenshots/wear-long-range.png'));
 
 console.log(`\n${ok} OK, ${fail} FAIL`);
 process.exit(fail ? 1 : 0);
