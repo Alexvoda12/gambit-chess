@@ -32,27 +32,67 @@ import java.util.Random;
 final class GameController {
     private static final String TAG = "GambitWear";
 
-    enum Difficulty {
-        EASY("Легко", 3, 160),
-        MEDIUM("Средне", 7, 420),
-        HARD("Сложно", 11, 900);
+    enum Bot {
+        TIM("tim", "Тим", "Весёлый новичок", 600, "US", 0, 0, 2, 100),
+        MARY("mary", "Мэри", "Любит простые размены", 750, "CA", 1, 0, 3, 140),
+        MARK("mark", "Марк", "Знает дебютные ловушки", 900, "DE", 2, 0, 4, 190),
+        BORIS("boris", "Борис", "Крепкая защита", 1050, "RU", 3, 0, 5, 250),
+        SOFIA("sofia", "София", "Играет быстро и смело", 1200, "BR", 4, 1, 6, 320),
+        AISHA("aisha", "Аиша", "Опасна в атаке", 1350, "US", 5, 1, 6, 380),
+        ELENA("elena", "Елена", "Точный позиционный игрок", 1500, "ES", 6, 1, 7, 450),
+        DANIEL("daniel", "Дэниел", "Уверенно разыгрывает дебют", 1650, "CA", 7, 1, 8, 540),
+        RAFAEL("rafael", "Рафаэль", "Считает варианты глубоко", 1800, "AR", 8, 1, 9, 650),
+        ANNA("anna", "Анна", "Находит скрытые ресурсы", 1950, "FR", 9, 1, 9, 730),
+        ZOYA("zoya", "Зоя", "Любит нестандартные идеи", 2100, "RU", 10, 2, 10, 850),
+        OSCAR("oscar", "Оскар", "Мастер тактики", 2250, "NO", 11, 2, 10, 950),
+        MIA("mia", "Мия", "Холодная и точная", 2400, "US", 12, 2, 11, 1100),
+        KLARA("klara", "Клара", "Почти непобедима", 2550, "DE", 13, 2, 11, 1250),
+        JAY("jay", "Джей", "Гроссмейстер атаки", 2700, "CA", 14, 2, 12, 1450),
+        ALEXANDER("alexander", "Александр", "Финальный босс", 2800, "RU", 15, 2, 13, 1700),
+        PROCESSOR("processor", "Движок", "Настраиваемая сложность", 1200, null, -1, 3, 6, 320);
 
-        final String label;
+        final String id;
+        final String name;
+        final String tag;
+        final int rating;
+        final String country;
+        final int avatar;
+        final int tier;
         final int depth;
         final int movetime;
 
-        Difficulty(String label, int depth, int movetime) {
-            this.label = label;
+        Bot(String id, String name, String tag, int rating, String country,
+            int avatar, int tier, int depth, int movetime) {
+            this.id = id;
+            this.name = name;
+            this.tag = tag;
+            this.rating = rating;
+            this.country = country;
+            this.avatar = avatar;
+            this.tier = tier;
             this.depth = depth;
             this.movetime = movetime;
         }
 
-        Difficulty next() {
-            Difficulty[] all = values();
-            return all[(ordinal() + 1) % all.length];
+        String label() {
+            return name;
+        }
+
+        String subtitle() {
+            return rating + " · " + tag;
+        }
+
+        boolean isProcessor() {
+            return this == PROCESSOR;
+        }
+
+        static Bot byId(String id) {
+            for (Bot bot : values()) {
+                if (bot.id.equals(id)) return bot;
+            }
+            return SOFIA;
         }
     }
-
     enum ColorChoice {
         WHITE("Белые", Side.WHITE),
         BLACK("Чёрные", Side.BLACK);
@@ -95,11 +135,13 @@ final class GameController {
     private final Listener listener;
     private final StockfishEngine engine;
     private final Random random = new Random();
+    private final WatchSettings settings;
 
     private Board board = new Board();
     private Side playerSide = Side.WHITE;
-    private Difficulty difficulty = Difficulty.MEDIUM;
-    private ColorChoice colorChoice = ColorChoice.WHITE;
+    private Bot bot;
+    private ColorChoice colorChoice;
+    private int processorRating;
     private boolean orientationWhite = true;
     private boolean botThinking;
     private boolean gameOver;
@@ -115,8 +157,12 @@ final class GameController {
     private int botGeneration;
     private int engineDepth;
 
-    GameController(Context context, Listener listener) {
+    GameController(Context context, WatchSettings settings, Listener listener) {
+        this.settings = settings;
         this.listener = listener;
+        this.bot = settings.getBot();
+        this.colorChoice = settings.getColorChoice();
+        this.processorRating = settings.getProcessorRating();
         File binary = new File(context.getApplicationInfo().nativeLibraryDir, "libstockfish.so");
         engine = new StockfishEngine(binary, 15_000L, 20_000L, 3_000L, 500L, 18_000L);
         resetState();
@@ -161,8 +207,17 @@ final class GameController {
         return orientationWhite;
     }
 
-    Difficulty getDifficulty() {
-        return difficulty;
+    Bot getBot() {
+        return bot;
+    }
+
+    int getProcessorRating() {
+        return processorRating;
+    }
+
+    String getBotSubtitle() {
+        if (bot.isProcessor()) return processorRating + " · настраиваемый";
+        return bot.subtitle();
     }
 
     ColorChoice getColorChoice() {
@@ -352,7 +407,7 @@ final class GameController {
             position.put("fen", board.getFen());
             positions.put(position);
 
-            engine.analyze(positions, difficulty.depth, difficulty.movetime, 1,
+            engine.analyze(positions, activeDepth(), activeMovetime(), 1,
                     new StockfishEngine.Listener() {
                         @Override
                         public void onProgress(int done, int total, String bestMove, int depth,
@@ -502,14 +557,43 @@ final class GameController {
         notifyChanged();
     }
 
-    void cycleDifficulty() {
-        difficulty = difficulty.next();
+    void setBot(Bot value) {
+        if (value == null || value == bot) return;
+        bot = value;
+        settings.setBot(value);
+        updateStatus();
+        notifyChanged();
+    }
+
+    void setProcessorRating(int value) {
+        processorRating = Math.max(600, Math.min(2800, (value / 100) * 100));
+        settings.setProcessorRating(processorRating);
+        if (bot.isProcessor()) {
+            updateStatus();
+            notifyChanged();
+        }
+    }
+
+    private int activeDepth() {
+        if (!bot.isProcessor()) return bot.depth;
+        return Math.max(2, Math.min(14, 2 + (processorRating - 600) / 170));
+    }
+
+    private int activeMovetime() {
+        if (!bot.isProcessor()) return bot.movetime;
+        return Math.max(120, Math.min(1900, 120 + (processorRating - 600) * 8 / 10));
+    }
+
+    void setColorChoice(ColorChoice value) {
+        if (value == null) return;
+        colorChoice = value;
+        settings.setColorChoice(value);
         updateStatus();
         notifyChanged();
     }
 
     void cycleColorAndNewGame() {
-        colorChoice = colorChoice.next();
+        setColorChoice(colorChoice.next());
         newGame();
     }
 

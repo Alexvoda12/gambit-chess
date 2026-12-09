@@ -7,6 +7,25 @@ The first target is the Samsung Galaxy Watch7 (`SM-L715F`, 498×498 round,
 Android 17 / SDK 37, `armeabi-v7a`). The app is a normal Android watch app and
 can be installed with `adb install -r`.
 
+## App screens
+
+The watch app has a proper home shell instead of dropping straight onto a board:
+
+- **Home** — Gambit wordmark, selected opponent card, colour pills, a large
+  **Играть / Продолжить** button, and shortcuts to **Боты** and **Настройки**.
+- **Bots** — the complete phone roster: all 16 human opponents from the main
+  app, grouped into **Новички / Средние / Профи**, plus the special
+  **Движок** opponent with an adjustable 600–2800 rating. Names, ratings,
+  portraits and styles match the phone game; the selected opponent is saved
+  and used for the next game.
+- **Settings** — theme (Gambit / Ночь / Классика), piece set (Ночь / Классика /
+  День), legal-move hints, vibration, board coordinates, and a look reset.
+- **Game** — the board, compact status pill, opponent shortcut, captured row
+  and one large **Меню** button.
+
+All three screens fit the round 454 and 498 px displays. Theme, pieces, hints,
+haptics and coordinates are stored in `SharedPreferences` and survive restarts.
+
 ## Controls
 
 - **Tap a piece, then tap a destination.** There is no drag gesture.
@@ -16,10 +35,13 @@ can be installed with `adb install -r`.
   so every legal destination stays reachable instead of being cut off.
 - Tap the same piece again, swipe back, or press the watch's back button to
   return to the full 8×8 board.
-- One large **Меню** button sits under the board. It opens all actions:
-  new game, difficulty, colour, flip board, full board, undo, resign, close.
+- The top-left chevron returns home. The opponent avatar on the right opens
+  the bot picker.
+- The **Меню** button under the board opens new game, bot picker, settings,
+  colour, flip, undo, resign and full-board actions.
 - The last move, check, captured pieces and game result are shown on the board.
 - The watch vibrates after every move; a check uses a longer vibration.
+  Vibration and hints can be disabled in Settings.
 - Ambient mode dims the board instead of keeping the screen fully awake.
 
 The board is sized to stay inside the round display. The menu button is the
@@ -71,7 +93,8 @@ adb -s <watch-serial> install -r wear/build/outputs/apk/release/wear-release.apk
 wear/src/main/java/com/gambit/chess/wear/
 ├── MainActivity.java      # FragmentActivity + ambient support
 ├── GameController.java    # chesslib game state, bot turns, undo, result
-├── ChessView.java         # board rendering, tap-tap, 4x4 zoom, menu
+├── WatchSettings.java     # persisted theme, pieces, bot, colour, haptics
+├── ChessView.java         # home, bots, settings and board screens
 └── StockfishEngine.java   # UCI wrapper for the native binary
 ```
 
@@ -83,12 +106,13 @@ Static wear checks:
 node tools/wear-test.js
 ```
 
-They verify the watch module, manifest, ABI binaries, board layout rules,
+They verify the watch module, manifest, ABI binaries, bot roster, home/bots/
+settings screens, persisted appearance settings, board layout rules,
 tap-tap/zoom code, menu actions, haptics and ambient support. The normal phone
 suite remains available through `for t in tools/*-test.js; do node "$t"; done`.
 
 ## Version
 
-Current watch build: **0.2.1** (`versionCode 3`), package
+Current watch build: **0.3.0** (`versionCode 4`), package
 `com.gambit.chess.wear`. The phone app keeps its own version and package
 (`com.gambit.chess`).

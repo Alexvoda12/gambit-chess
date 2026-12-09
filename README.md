@@ -12,7 +12,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/version-1.3.25-81b64c?style=flat-square" alt="Version 1.3.25">
   <img src="https://img.shields.io/badge/versionCode-70-4aa8df?style=flat-square" alt="versionCode 70">
-  <img src="https://img.shields.io/badge/Wear%20OS-0.2.1-4285f4?style=flat-square" alt="Wear OS 0.2.1">
+  <img src="https://img.shields.io/badge/Wear%20OS-0.3.0-4285f4?style=flat-square" alt="Wear OS 0.3.0">
   <img src="https://img.shields.io/badge/Android-6.0%2B-3ddc84?style=flat-square" alt="Android 6.0+">
   <img src="https://img.shields.io/badge/play-offline-ff6b6b?style=flat-square" alt="Offline">
 </p>
@@ -68,7 +68,11 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/wear-home.png" alt="Native Wear OS board with one menu button"></td>
+    <td width="50%"><img src="docs/screenshots/wear-home.png" alt="Native Wear OS home screen"></td>
+    <td width="50%"><img src="docs/screenshots/wear-bots.png" alt="Native Wear OS bot picker with the full phone roster"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/wear-settings.png" alt="Native Wear OS settings"></td>
     <td width="50%"><img src="docs/screenshots/wear-menu.png" alt="Native Wear OS menu"></td>
   </tr>
   <tr>
@@ -76,7 +80,7 @@
   </tr>
 </table>
 
-<p align="center"><sub>Native Wear OS build: a full board that stays inside the round display, tap-tap moves with 4×4 zoom for short-range pieces, an expanded window for bishops, rooks, queens and long pawn moves, and one large menu button under the board.</sub></p>
+<p align="center"><sub>Native Wear OS build: a full home screen and the complete phone bot roster, a full board that stays inside the round display, tap-tap moves with 4×4 zoom for short-range pieces, an expanded window for bishops, rooks, queens and long pawn moves, and one large menu button under the board.</sub></p>
 
 Desktop uses a chess.com-style layout: a left navigation rail with icons and labels side by
 side, wide multi-column content, player strips above and below the board, and a move panel
@@ -231,13 +235,20 @@ Signed release:
 adb install -r wear/build/outputs/apk/release/wear-release.apk
 ```
 
+The watch build now has a normal app shell: a **Home** screen with the
+selected opponent, colour and a large **Играть / Продолжить** button; a
+dedicated **Bots** screen with the full phone roster — all 16 human opponents
+grouped into **Новички / Средние / Профи**, plus the adjustable **Движок** —
+and a **Settings** screen with Gambit / Ночь / Классика themes, three piece
+sets, move hints, vibration and board coordinates. Choices persist between
+launches.
+
 Controls: tap a piece, then tap a destination. Selecting a piece zooms to a
 4×4 window with large legal-move dots; bishops, rooks, queens and long pawn
-moves expand it so every legal destination is reachable. Back returns to the
-full board. A single
-**Меню** button under the board opens new game, difficulty, colour, flip, full
-board, undo, resign and close. The watch vibrates on every move and supports
-ambient mode.
+moves expand it so every legal destination is reachable. Back returns home or
+to the full board. A single **Меню** button under the board opens new game, bot
+picker, settings, colour, flip, full board, undo and resign. The watch vibrates
+on every move and supports ambient mode.
 
 The watch build is tuned for the Samsung Galaxy Watch7 (`SM-L715F`, 498×498
 round, `armeabi-v7a`) and bundles a 32-bit Stockfish binary. See
@@ -276,7 +287,7 @@ Main suites:
 | `avatar-assets-test.js` | 16 upscaled RGBA portraits and their cache-busting |
 | `notifications-test.js` | streak reminder timing, escalation copy and Android permission flow |
 | `drop-animation-test.js` | drag-and-drop move handling |
-| `wear-test.js` | native Wear OS module, round layout, tap-tap/zoom, menu, engine ABIs, haptics and ambient support |
+| `wear-test.js` | native Wear OS module, home/bots/settings screens, persisted themes, round layout, tap-tap/zoom, menu, engine ABIs, haptics and ambient support |
 
 ---
 
@@ -295,9 +306,9 @@ gambit-chess/
 │       ├── fonts/ and img/      # offline fonts, pieces, avatars, flags
 │       └── *.json               # puzzles, lessons, review templates
 ├── wear/                        # native Wear OS app (com.gambit.chess.wear)
-│   ├── src/main/java/           # MainActivity, GameController, ChessView, engine
+│   ├── src/main/java/           # MainActivity, GameController, WatchSettings, ChessView, engine
 │   ├── src/main/jniLibs/        # 32-bit ARM + x86_64 Stockfish binaries
-│   ├── src/main/assets/         # night piece art
+│   ├── src/main/assets/         # night, classic and day piece art
 │   └── README.md                # watch build, controls and engine notes
 ├── docs/screenshots/            # screenshots used in this README
 ├── tools/                       # Node test harness and helpers
@@ -321,7 +332,7 @@ gambit-chess/
 
 Current phone release: **1.3.25** (`versionCode 70`), package `com.gambit.chess`.
 
-Current watch release: **0.2.1** (`versionCode 3`), package `com.gambit.chess.wear`.
+Current watch release: **0.3.0** (`versionCode 4`), package `com.gambit.chess.wear`.
 
 <p align="left">
   <img src="docs/screenshots/icon.png" alt="Gambit app icon" width="88">

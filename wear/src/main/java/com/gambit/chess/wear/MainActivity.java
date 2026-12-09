@@ -20,6 +20,7 @@ public final class MainActivity extends FragmentActivity
 
     private ChessView view;
     private GameController game;
+    private WatchSettings settings;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -34,10 +35,10 @@ public final class MainActivity extends FragmentActivity
             }
         }
 
-        game = new GameController(this, this);
-        view = new ChessView(this, game);
+        settings = new WatchSettings(this);
+        game = new GameController(this, settings, this);
+        view = new ChessView(this, game, settings);
         setContentView(view);
-        game.newGame();
     }
 
     @Override

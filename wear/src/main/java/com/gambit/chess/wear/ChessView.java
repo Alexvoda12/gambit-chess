@@ -6,6 +6,8 @@ import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.view.HapticFeedbackConstants;
@@ -27,29 +29,23 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * A canvas-first watch board.
+ * Native watch UI: a small, watch-first app shell around the board.
  *
- * The full 8x8 board is always visible. Selecting a piece switches to a 4x4
- * window around it, which turns a 21dp square into an 84dp target without
- * hiding the board behind a dialog.
+ * Screens are canvas-drawn so the same layout fits 454 and 498 px round
+ * displays without XML inflation or a separate phone-style activity stack.
+ * The board stays the focus once a game starts; bots and appearance live in
+ * proper screens instead of a single long action menu.
  */
 final class ChessView extends View {
-    private static final int COLOR_BG = 0xFF121512;
-    private static final int COLOR_PANEL = 0xFF1C231C;
-    private static final int COLOR_PANEL_EDGE = 0xFF3A4A34;
-    private static final int COLOR_LIGHT = 0xFFEEEED2;
-    private static final int COLOR_DARK = 0xFF769656;
+    private enum Screen {
+        HOME, BOTS, SETTINGS, GAME
+    }
+
     private static final int COLOR_AMBIENT_LIGHT = 0xFF252B24;
     private static final int COLOR_AMBIENT_DARK = 0xFF121512;
-    private static final int COLOR_TEXT = 0xFFF2F5F0;
-    private static final int COLOR_MUTED = 0xFF9AA39A;
-    private static final int COLOR_ACCENT = 0xFF81B64C;
-    private static final int COLOR_GOLD = 0xFFF0B93B;
-    private static final int COLOR_RED = 0xFFE85D4A;
-    private static final int COLOR_LAST = 0x66F0B93B;
-    private static final int COLOR_SELECTED = 0x6681B64C;
-    private static final int COLOR_CHECK = 0x99E85D4A;
+    private static final int COLOR_AMBIENT_TEXT = 0xFFB8C1B4;
     private static final int COLOR_DIM = 0xD9000000;
+    private static final int COLOR_BUTTON_TEXT = 0xFF102008;
 
     private static final class Hit {
         final RectF rect;
@@ -62,19 +58,31 @@ final class ChessView extends View {
     }
 
     private final GameController game;
+    private final WatchSettings settings;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Map<Integer, Bitmap> pieceBitmaps = new HashMap<>();
-    private final List<Hit> mainHits = new ArrayList<>();
+    private final Map<Integer, Bitmap> avatarBitmaps = new HashMap<>();
+
+    private final List<Hit> homeHits = new ArrayList<>();
+    private final List<Hit> botHits = new ArrayList<>();
+    private final List<Hit> settingsHits = new ArrayList<>();
+    private final List<Hit> gameHits = new ArrayList<>();
     private final List<Hit> menuHits = new ArrayList<>();
     private final List<Hit> promotionHits = new ArrayList<>();
     private final List<Hit> resultHits = new ArrayList<>();
 
     private float width;
     private float height;
+    private float unit;
     private float boardSize;
     private float boardLeft;
     private float boardTop;
+
+    private Screen screen = Screen.HOME;
+    private Screen returnScreen = Screen.HOME;
+    private int botTier;
+    private boolean gameStarted;
     private boolean ambient;
     private boolean menuOpen;
     private boolean promotionOpen;
@@ -83,26 +91,75 @@ final class ChessView extends View {
     private Square promotionTo;
     private int lastPly;
 
-    ChessView(Context context, GameController game) {
+    private int cBg;
+    private int cPanel;
+    private int cEdge;
+    private int cLight;
+    private int cDark;
+    private int cText;
+    private int cMuted;
+    private int cAccent;
+    private int cGold;
+    private int cRed;
+    private int cLast;
+    private int cSelected;
+    private int cCheck;
+
+    ChessView(Context context, GameController game, WatchSettings settings) {
         super(context);
         this.game = game;
+        this.settings = settings;
         setFocusable(true);
         setFocusableInTouchMode(true);
         setClickable(true);
         setKeepScreenOn(false);
         text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         text.setTextAlign(Paint.Align.CENTER);
-        loadPieceBitmaps(context);
+        applyTheme();
+        loadPieceBitmaps();
+        loadAvatarBitmaps();
     }
 
-    private void loadPieceBitmaps(Context context) {
+    private void applyTheme() {
+        WatchSettings.Theme theme = settings.getTheme();
+        cBg = theme.bg;
+        cPanel = theme.panel;
+        cEdge = theme.edge;
+        cLight = theme.light;
+        cDark = theme.dark;
+        cText = theme.text;
+        cMuted = theme.muted;
+        cAccent = theme.accent;
+        cGold = theme.gold;
+        cRed = theme.red;
+        cLast = withAlpha(cGold, 0x66);
+        cSelected = withAlpha(cAccent, 0x66);
+        cCheck = withAlpha(cRed, 0x99);
+    }
+
+    private void loadAvatarBitmaps() {
+        avatarBitmaps.clear();
+        for (int i = 0; i < 16; i++) {
+            String name = "human" + String.format(Locale.US, "%02d", i + 1) + ".png";
+            try (InputStream input = getContext().getAssets().open("avatars/" + name)) {
+                Bitmap bitmap = BitmapFactory.decodeStream(input);
+                if (bitmap != null) avatarBitmaps.put(i, bitmap);
+            } catch (Exception ignored) {
+                // Missing portrait falls back to the player's initial.
+            }
+        }
+    }
+
+    private void loadPieceBitmaps() {
+        pieceBitmaps.clear();
+        String folder = settings.getPieceStyle().assetDir;
         for (Piece piece : Piece.values()) {
             if (piece == Piece.NONE) continue;
             String symbol = piece.getFenSymbol();
             if (symbol == null || symbol.isEmpty()) continue;
             String name = (Character.isUpperCase(symbol.charAt(0)) ? "w" : "b")
                     + symbol.toLowerCase(Locale.US) + ".png";
-            try (InputStream input = context.getAssets().open("pieces/night/" + name)) {
+            try (InputStream input = getContext().getAssets().open("pieces/" + folder + "/" + name)) {
                 Bitmap bitmap = BitmapFactory.decodeStream(input);
                 if (bitmap != null) pieceBitmaps.put(piece.ordinal(), bitmap);
             } catch (Exception ignored) {
@@ -122,9 +179,9 @@ final class ChessView extends View {
 
     void onGameChanged() {
         int ply = game.getPlyCount();
-        if (ply > lastPly) {
+        if (ply > lastPly && gameStarted) {
             boolean check = game.getBoard().isKingAttacked();
-            performHapticFeedback(check
+            performHaptic(check
                     ? HapticFeedbackConstants.LONG_PRESS
                     : HapticFeedbackConstants.VIRTUAL_KEY);
         }
@@ -146,13 +203,24 @@ final class ChessView extends View {
             invalidate();
             return true;
         }
-        if (game.isGameOver() && !resultDismissed) {
+        if (screen == Screen.GAME && game.isGameOver() && !resultDismissed) {
             resultDismissed = true;
             invalidate();
             return true;
         }
-        if (game.getSelected() != null) {
+        if (screen == Screen.GAME && game.getSelected() != null) {
             game.clearSelection();
+            return true;
+        }
+        if (screen == Screen.BOTS || screen == Screen.SETTINGS) {
+            screen = returnScreen;
+            invalidate();
+            return true;
+        }
+        if (screen == Screen.GAME) {
+            screen = Screen.HOME;
+            game.clearSelection();
+            invalidate();
             return true;
         }
         return false;
@@ -163,9 +231,10 @@ final class ChessView extends View {
         super.onSizeChanged(w, h, oldw, oldh);
         width = w;
         height = h;
+        unit = Math.min(width, height);
         // 0.66 keeps the four board corners comfortably inside the round
         // 498px display, including the bottom corners near the bezel.
-        boardSize = Math.min(width, height) * 0.66f;
+        boardSize = unit * 0.66f;
         boardLeft = (width - boardSize) / 2f;
         boardTop = (height - boardSize) / 2f + height * 0.02f;
     }
@@ -173,55 +242,789 @@ final class ChessView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        if (width <= 0 || height <= 0) return;
+        if (width <= 0 || height <= 0 || unit <= 0) return;
 
-        canvas.drawColor(COLOR_BG);
-        mainHits.clear();
-        menuHits.clear();
-        promotionHits.clear();
-        resultHits.clear();
+        canvas.drawColor(cBg);
+        clearHits();
 
-        if (menuOpen) {
-            drawMenu(canvas);
+        if (ambient) {
+            drawAmbient(canvas);
             return;
         }
 
-        drawMain(canvas);
+        switch (screen) {
+            case HOME:
+                drawHome(canvas);
+                break;
+            case BOTS:
+                drawBots(canvas);
+                break;
+            case SETTINGS:
+                drawSettings(canvas);
+                break;
+            case GAME:
+            default:
+                drawGame(canvas);
+                break;
+        }
+
+        if (screen == Screen.GAME && game.isBotThinking()) {
+            postInvalidateDelayed(120);
+        }
+    }
+
+    private void clearHits() {
+        homeHits.clear();
+        botHits.clear();
+        settingsHits.clear();
+        gameHits.clear();
+        menuHits.clear();
+        promotionHits.clear();
+        resultHits.clear();
+    }
+
+    private void drawAmbient(Canvas canvas) {
+        canvas.drawColor(0xFF000000);
+        if (screen == Screen.GAME) {
+            drawBoard(canvas);
+            text.setTextSize(Math.max(13f, unit * 0.031f));
+            text.setColor(COLOR_AMBIENT_TEXT);
+            canvas.drawText(game.getStatusText(), width / 2f,
+                    Math.max(25f, boardTop * 0.45f), text);
+        } else {
+            text.setTextSize(Math.max(22f, unit * 0.062f));
+            text.setColor(COLOR_AMBIENT_TEXT);
+            canvas.drawText("Gambit", width / 2f, height * 0.47f, text);
+            text.setTextSize(Math.max(11f, unit * 0.026f));
+            text.setColor(0xFF788177);
+            canvas.drawText("шахматы на часах", width / 2f, height * 0.56f, text);
+        }
+    }
+
+    // ---------------------------------------------------------------- home
+
+    private void drawHome(Canvas canvas) {
+        float left = width * 0.08f;
+        float right = width - left;
+
+        drawHomeLogo(canvas);
+        drawBotCard(canvas, left, right, unit * 0.30f, unit * 0.19f);
+
+        boolean active = gameStarted && !game.isGameOver();
+        text.setTextSize(Math.max(10f, unit * 0.023f));
+        text.setColor(cMuted);
+        if (active) {
+            canvas.drawText("Партия: " + game.getColorChoice().label,
+                    width / 2f, unit * 0.535f, text);
+        } else {
+            drawColorPills(canvas, unit * 0.515f, unit * 0.072f);
+        }
+        drawPrimaryButton(canvas, active ? "Продолжить" : "Играть",
+                unit * 0.625f, unit * 0.115f, () -> {
+                    if (active) {
+                        screen = Screen.GAME;
+                    } else {
+                        startNewGame();
+                    }
+                    invalidate();
+                });
+
+        drawSecondaryButtons(canvas, unit * 0.765f, unit * 0.105f);
+
+        text.setTextSize(Math.max(11f, unit * 0.025f));
+        text.setColor(cMuted);
+        if (active) {
+            float y = unit * 0.915f;
+            text.setColor(cAccent);
+            canvas.drawText("Новая партия", width / 2f, y, text);
+            RectF hit = new RectF(width / 2f - unit * 0.17f, y - unit * 0.035f,
+                    width / 2f + unit * 0.17f, y + unit * 0.025f);
+            homeHits.add(new Hit(hit, this::startNewGame));
+        } else {
+            canvas.drawText("Gambit Chess · Wear OS", width / 2f, unit * 0.935f, text);
+        }
+    }
+
+    private void drawHomeLogo(Canvas canvas) {
+        float cx = width / 2f;
+        float cy = unit * 0.10f;
+        float radius = unit * 0.047f;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(withAlpha(cAccent, 0x22));
+        canvas.drawCircle(cx, cy, radius, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(2f);
+        paint.setColor(cAccent);
+        canvas.drawCircle(cx, cy, radius, paint);
+
+        Bitmap knight = pieceBitmaps.get(Piece.WHITE_KNIGHT.ordinal());
+        if (knight != null) {
+            float size = radius * 1.25f;
+            RectF dst = new RectF(cx - size / 2f, cy - size / 2f,
+                    cx + size / 2f, cy + size / 2f);
+            canvas.drawBitmap(knight, null, dst, paint);
+        }
+
+        text.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        text.setTextSize(Math.max(26f, unit * 0.062f));
+        text.setColor(cText);
+        canvas.drawText("Gambit", cx, unit * 0.205f, text);
+        text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        text.setTextSize(Math.max(10f, unit * 0.023f));
+        text.setColor(cMuted);
+        canvas.drawText("шахматы на часах", cx, unit * 0.247f, text);
+    }
+
+    private void drawBotCard(Canvas canvas, float left, float right, float top, float h) {
+        RectF card = new RectF(left, top, right, top + h);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(cPanel);
+        canvas.drawRoundRect(card, unit * 0.045f, unit * 0.045f, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(1.5f);
+        paint.setColor(cEdge);
+        canvas.drawRoundRect(card, unit * 0.045f, unit * 0.045f, paint);
+
+        GameController.Bot bot = game.getBot();
+        float avatarCx = left + unit * 0.075f;
+        float avatarCy = card.centerY();
+        float avatarR = unit * 0.052f;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(withAlpha(cAccent, 0x20));
+        canvas.drawCircle(avatarCx, avatarCy, avatarR, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(1.5f);
+        paint.setColor(withAlpha(cAccent, 0xAA));
+        canvas.drawCircle(avatarCx, avatarCy, avatarR, paint);
+        drawBotAvatar(canvas, bot, avatarCx, avatarCy, avatarR * 1.18f);
+
+        float textLeft = left + unit * 0.145f;
+        text.setTextAlign(Paint.Align.LEFT);
+        text.setTextSize(Math.max(15f, unit * 0.037f));
+        text.setColor(cText);
+        canvas.drawText(bot.name, textLeft, card.centerY() - unit * 0.008f, text);
+        text.setTextSize(Math.max(10f, unit * 0.023f));
+        text.setColor(cMuted);
+        canvas.drawText(game.getBotSubtitle(), textLeft, card.centerY() + unit * 0.033f, text);
+        text.setTextAlign(Paint.Align.CENTER);
+
+        float chipRight = right - unit * 0.022f;
+        float chipLeft = chipRight - unit * 0.17f;
+        float chipTop = card.centerY() - unit * 0.036f;
+        RectF chip = new RectF(chipLeft, chipTop, chipRight, chipTop + unit * 0.072f);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(cBg);
+        canvas.drawRoundRect(chip, chip.height() / 2f, chip.height() / 2f, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(1f);
+        paint.setColor(cEdge);
+        canvas.drawRoundRect(chip, chip.height() / 2f, chip.height() / 2f, paint);
+        text.setTextSize(Math.max(9f, unit * 0.021f));
+        text.setColor(cAccent);
+        canvas.drawText("Сменить", chip.centerX(),
+                chip.centerY() + text.getTextSize() * 0.34f, text);
+        homeHits.add(new Hit(card, () -> openBots(Screen.HOME)));
+    }
+
+    private void drawColorPills(Canvas canvas, float top, float h) {
+        float gap = unit * 0.016f;
+        float pillW = unit * 0.225f;
+        float total = pillW * 2f + gap;
+        float left = width / 2f - total / 2f;
+        GameController.ColorChoice[] choices = GameController.ColorChoice.values();
+        for (int i = 0; i < choices.length; i++) {
+            GameController.ColorChoice choice = choices[i];
+            RectF pill = new RectF(left + i * (pillW + gap), top,
+                    left + i * (pillW + gap) + pillW, top + h);
+            boolean active = game.getColorChoice() == choice;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(active ? cAccent : cPanel);
+            canvas.drawRoundRect(pill, h / 2f, h / 2f, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1.2f);
+            paint.setColor(active ? cAccent : cEdge);
+            canvas.drawRoundRect(pill, h / 2f, h / 2f, paint);
+            text.setTextSize(Math.max(11f, unit * 0.025f));
+            text.setColor(active ? COLOR_BUTTON_TEXT : cText);
+            canvas.drawText(choice.label, pill.centerX(),
+                    pill.centerY() + text.getTextSize() * 0.34f, text);
+            homeHits.add(new Hit(pill, () -> {
+                game.setColorChoice(choice);
+                invalidate();
+            }));
+        }
+    }
+
+    private void drawPrimaryButton(Canvas canvas, String label, float top, float h, Runnable action) {
+        float buttonW = width * 0.58f;
+        RectF button = new RectF(width / 2f - buttonW / 2f, top,
+                width / 2f + buttonW / 2f, top + h);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(cAccent);
+        canvas.drawRoundRect(button, h / 2f, h / 2f, paint);
+
+        float iconX = button.left + h * 0.45f;
+        float iconY = button.centerY();
+        Path play = new Path();
+        play.moveTo(iconX, iconY - h * 0.14f);
+        play.lineTo(iconX + h * 0.20f, iconY);
+        play.lineTo(iconX, iconY + h * 0.14f);
+        play.close();
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(COLOR_BUTTON_TEXT);
+        canvas.drawPath(play, paint);
+
+        text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        text.setTextSize(Math.max(17f, unit * 0.042f));
+        text.setColor(COLOR_BUTTON_TEXT);
+        canvas.drawText(label, button.centerX() + h * 0.10f,
+                button.centerY() + text.getTextSize() * 0.34f, text);
+        homeHits.add(new Hit(button, action));
+    }
+
+    private void drawSecondaryButtons(Canvas canvas, float top, float h) {
+        float gap = unit * 0.020f;
+        float buttonW = unit * 0.315f;
+        float left = width / 2f - (buttonW * 2f + gap) / 2f;
+        drawSecondaryButton(canvas, new RectF(left, top, left + buttonW, top + h),
+                "Боты", true, () -> openBots(Screen.HOME));
+        drawSecondaryButton(canvas, new RectF(left + buttonW + gap, top,
+                        left + buttonW * 2f + gap, top + h),
+                "Настройки", false, () -> openSettings(Screen.HOME));
+    }
+
+    private void drawSecondaryButton(Canvas canvas, RectF rect, String label,
+                                     boolean botsIcon, Runnable action) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(cPanel);
+        canvas.drawRoundRect(rect, rect.height() * 0.32f, rect.height() * 0.32f, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(1.2f);
+        paint.setColor(cEdge);
+        canvas.drawRoundRect(rect, rect.height() * 0.32f, rect.height() * 0.32f, paint);
+
+        float iconCx = rect.left + rect.width() * 0.22f;
+        float iconCy = rect.centerY();
+        if (botsIcon) {
+            Bitmap knight = pieceBitmaps.get(Piece.WHITE_KNIGHT.ordinal());
+            if (knight != null) {
+                float size = rect.height() * 0.52f;
+                RectF dst = new RectF(iconCx - size / 2f, iconCy - size / 2f,
+                        iconCx + size / 2f, iconCy + size / 2f);
+                canvas.drawBitmap(knight, null, dst, paint);
+            }
+        } else {
+            drawSlidersIcon(canvas, iconCx, iconCy, rect.height() * 0.42f);
+        }
+
+        text.setTextAlign(Paint.Align.LEFT);
+        text.setTextSize(Math.max(11f, unit * 0.026f));
+        text.setColor(cText);
+        canvas.drawText(label, rect.left + rect.width() * 0.40f,
+                rect.centerY() + text.getTextSize() * 0.34f, text);
+        text.setTextAlign(Paint.Align.CENTER);
+        homeHits.add(new Hit(rect, action));
+    }
+
+    private void drawSlidersIcon(Canvas canvas, float cx, float cy, float size) {
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(Math.max(1.5f, size * 0.09f));
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setColor(cAccent);
+        float left = cx - size / 2f;
+        float right = cx + size / 2f;
+        for (int i = 0; i < 3; i++) {
+            float y = cy + (i - 1) * size * 0.29f;
+            canvas.drawLine(left, y, right, y, paint);
+            float knob = left + size * (i == 0 ? 0.66f : i == 1 ? 0.32f : 0.52f);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(cAccent);
+            canvas.drawCircle(knob, y, size * 0.085f, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setColor(cAccent);
+        }
+        paint.setStrokeCap(Paint.Cap.BUTT);
+    }
+
+    // ---------------------------------------------------------------- bots
+
+    private void drawScreenHeader(Canvas canvas, String title, String subtitle) {
+        List<Hit> hits = screen == Screen.BOTS ? botHits : settingsHits;
+        float y = unit * 0.11f;
+        float chevronX = width * 0.25f;
+        RectF back = new RectF(chevronX - unit * 0.045f, y - unit * 0.045f,
+                chevronX + unit * 0.045f, y + unit * 0.045f);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(Math.max(1.8f, unit * 0.0045f));
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setColor(cText);
+        canvas.drawLine(chevronX + unit * 0.012f, y - unit * 0.018f,
+                chevronX - unit * 0.008f, y, paint);
+        canvas.drawLine(chevronX - unit * 0.008f, y,
+                chevronX + unit * 0.012f, y + unit * 0.018f, paint);
+        paint.setStrokeCap(Paint.Cap.BUTT);
+        hits.add(new Hit(back, () -> {
+            screen = returnScreen;
+            invalidate();
+        }));
+
+        text.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        text.setTextSize(Math.max(20f, unit * 0.050f));
+        text.setColor(cText);
+        canvas.drawText(title, width / 2f, y + text.getTextSize() * 0.34f, text);
+        text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        text.setTextSize(Math.max(10f, unit * 0.022f));
+        text.setColor(cMuted);
+        canvas.drawText(subtitle, width / 2f, unit * 0.165f, text);
+    }
+
+    private void drawBots(Canvas canvas) {
+        drawScreenHeader(canvas, "Боты", "Выбери соперника");
+        drawBotTabs(canvas);
+
+        if (botTier == 3) {
+            drawProcessorCard(canvas);
+        } else {
+            drawBotGrid(canvas);
+        }
+
+        drawDoneButton(canvas, "Готово", () -> {
+            screen = returnScreen;
+            invalidate();
+        }, botHits);
+    }
+
+    private void drawBotTabs(Canvas canvas) {
+        String[] labels = {"Новички", "Средние", "Профи", "Движок"};
+        float gap = unit * 0.008f;
+        float left = width * 0.12f;
+        float right = width * 0.88f;
+        float tabW = (right - left - gap * 3f) / 4f;
+        float top = unit * 0.185f;
+        float h = unit * 0.066f;
+        for (int i = 0; i < labels.length; i++) {
+            RectF tab = new RectF(left + i * (tabW + gap), top,
+                    left + i * (tabW + gap) + tabW, top + h);
+            boolean active = botTier == i;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(active ? cAccent : cPanel);
+            canvas.drawRoundRect(tab, h / 2f, h / 2f, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1f);
+            paint.setColor(active ? cAccent : cEdge);
+            canvas.drawRoundRect(tab, h / 2f, h / 2f, paint);
+            text.setTextSize(Math.max(9f, unit * 0.021f));
+            text.setColor(active ? COLOR_BUTTON_TEXT : cMuted);
+            canvas.drawText(labels[i], tab.centerX(),
+                    tab.centerY() + text.getTextSize() * 0.34f, text);
+            final int tier = i;
+            botHits.add(new Hit(tab, () -> {
+                botTier = tier;
+                tapHaptic();
+                invalidate();
+            }));
+        }
+    }
+
+    private void drawBotGrid(Canvas canvas) {
+        List<GameController.Bot> list = new ArrayList<>();
+        for (GameController.Bot bot : GameController.Bot.values()) {
+            if (bot.tier == botTier) list.add(bot);
+        }
+
+        float gap = unit * 0.014f;
+        float tileW = unit * 0.35f;
+        float tileH = unit * 0.16f;
+        float left = width / 2f - tileW - gap / 2f;
+        float top = unit * 0.265f;
+        for (int i = 0; i < list.size(); i++) {
+            GameController.Bot bot = list.get(i);
+            int col = i % 2;
+            int row = i / 2;
+            RectF tile = new RectF(left + col * (tileW + gap),
+                    top + row * (tileH + gap),
+                    left + col * (tileW + gap) + tileW,
+                    top + row * (tileH + gap) + tileH);
+            boolean selected = game.getBot() == bot;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(selected ? withAlpha(cAccent, 0x1E) : cPanel);
+            canvas.drawRoundRect(tile, unit * 0.03f, unit * 0.03f, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(selected ? 1.8f : 1.1f);
+            paint.setColor(selected ? cAccent : cEdge);
+            canvas.drawRoundRect(tile, unit * 0.03f, unit * 0.03f, paint);
+
+            float avatarCx = tile.left + unit * 0.055f;
+            float avatarCy = tile.centerY();
+            float avatarSize = unit * 0.075f;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(withAlpha(cAccent, selected ? 0x30 : 0x16));
+            canvas.drawCircle(avatarCx, avatarCy, avatarSize * 0.56f, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1f);
+            paint.setColor(withAlpha(cAccent, selected ? 0xCC : 0x66));
+            canvas.drawCircle(avatarCx, avatarCy, avatarSize * 0.56f, paint);
+            drawBotAvatar(canvas, bot, avatarCx, avatarCy, avatarSize);
+
+            text.setTextAlign(Paint.Align.LEFT);
+            text.setTextSize(Math.max(12f, unit * 0.028f));
+            text.setColor(cText);
+            canvas.drawText(bot.name, tile.left + unit * 0.105f,
+                    tile.centerY() - unit * 0.004f, text);
+            text.setTextSize(Math.max(9f, unit * 0.020f));
+            text.setColor(cMuted);
+            canvas.drawText(String.valueOf(bot.rating),
+                    tile.left + unit * 0.105f, tile.centerY() + unit * 0.027f, text);
+            text.setTextAlign(Paint.Align.CENTER);
+
+            if (selected) {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(cAccent);
+                canvas.drawCircle(tile.right - unit * 0.027f, tile.top + unit * 0.027f,
+                        unit * 0.012f, paint);
+            }
+            botHits.add(new Hit(tile, () -> {
+                game.setBot(bot);
+                tapHaptic();
+                invalidate();
+            }));
+        }
+    }
+
+    private void drawProcessorCard(Canvas canvas) {
+        GameController.Bot processor = GameController.Bot.PROCESSOR;
+        boolean selected = game.getBot() == processor;
+        float left = width * 0.10f;
+        float right = width - left;
+        float top = unit * 0.255f;
+        float h = unit * 0.40f;
+        RectF card = new RectF(left, top, right, top + h);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(selected ? withAlpha(cAccent, 0x1E) : cPanel);
+        canvas.drawRoundRect(card, unit * 0.04f, unit * 0.04f, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(selected ? 2f : 1.2f);
+        paint.setColor(selected ? cAccent : cEdge);
+        canvas.drawRoundRect(card, unit * 0.04f, unit * 0.04f, paint);
+
+        float avatarCx = card.left + unit * 0.13f;
+        float avatarCy = card.top + unit * 0.13f;
+        float avatarSize = unit * 0.14f;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(withAlpha(cAccent, 0x20));
+        canvas.drawCircle(avatarCx, avatarCy, avatarSize * 0.55f, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(1.2f);
+        paint.setColor(cAccent);
+        canvas.drawCircle(avatarCx, avatarCy, avatarSize * 0.55f, paint);
+        drawEngineAvatar(canvas, avatarCx, avatarCy, avatarSize * 0.75f);
+
+        text.setTextAlign(Paint.Align.LEFT);
+        text.setTextSize(Math.max(17f, unit * 0.038f));
+        text.setColor(cText);
+        canvas.drawText(processor.name, card.left + unit * 0.25f,
+                card.top + unit * 0.105f, text);
+        text.setTextSize(Math.max(10f, unit * 0.022f));
+        text.setColor(cMuted);
+        canvas.drawText("Настраиваемая сложность", card.left + unit * 0.25f,
+                card.top + unit * 0.14f, text);
+        text.setTextSize(Math.max(18f, unit * 0.040f));
+        text.setColor(cAccent);
+        canvas.drawText(String.valueOf(game.getProcessorRating()), card.left + unit * 0.25f,
+                card.top + unit * 0.20f, text);
+        text.setTextAlign(Paint.Align.CENTER);
+
+        text.setTextSize(Math.max(10f, unit * 0.021f));
+        text.setColor(cMuted);
+        canvas.drawText("Сложность", card.centerX(), card.top + unit * 0.275f, text);
+        float radius = unit * 0.042f;
+        float gap = unit * 0.030f;
+        float buttonCy = card.top + unit * 0.335f;
+        RectF minus = new RectF(card.centerX() - gap - radius * 2f, buttonCy - radius,
+                card.centerX() - gap, buttonCy + radius);
+        RectF plus = new RectF(card.centerX() + gap, buttonCy - radius,
+                card.centerX() + gap + radius * 2f, buttonCy + radius);
+        drawRoundButton(canvas, minus, "−");
+        drawRoundButton(canvas, plus, "+");
+        botHits.add(new Hit(minus, () -> {
+            game.setBot(processor);
+            game.setProcessorRating(game.getProcessorRating() - 100);
+            tapHaptic();
+            invalidate();
+        }));
+        botHits.add(new Hit(plus, () -> {
+            game.setBot(processor);
+            game.setProcessorRating(game.getProcessorRating() + 100);
+            tapHaptic();
+            invalidate();
+        }));
+        botHits.add(new Hit(card, () -> {
+            game.setBot(processor);
+            tapHaptic();
+            invalidate();
+        }));
+    }
+
+    private void drawRoundButton(Canvas canvas, RectF rect, String label) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(cAccent);
+        canvas.drawCircle(rect.centerX(), rect.centerY(), rect.width() / 2f, paint);
+        text.setTextSize(Math.max(18f, unit * 0.040f));
+        text.setColor(COLOR_BUTTON_TEXT);
+        canvas.drawText(label, rect.centerX(),
+                rect.centerY() + text.getTextSize() * 0.34f, text);
+    }
+
+    private void drawBotAvatar(Canvas canvas, GameController.Bot bot,
+                               float cx, float cy, float size) {
+        if (bot.isProcessor()) {
+            drawEngineAvatar(canvas, cx, cy, size * 0.78f);
+            return;
+        }
+        Bitmap bitmap = avatarBitmaps.get(bot.avatar);
+        float half = size / 2f;
+        RectF dst = new RectF(cx - half, cy - half, cx + half, cy + half);
+        if (bitmap != null) {
+            canvas.save();
+            Path clip = new Path();
+            clip.addCircle(cx, cy, half, Path.Direction.CW);
+            canvas.clipPath(clip);
+            int side = Math.min(bitmap.getWidth(), bitmap.getHeight());
+            int sx = (bitmap.getWidth() - side) / 2;
+            int sy = (bitmap.getHeight() - side) / 2;
+            canvas.drawBitmap(bitmap, new Rect(sx, sy, sx + side, sy + side), dst, paint);
+            canvas.restore();
+            return;
+        }
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(withAlpha(cAccent, 0x30));
+        canvas.drawCircle(cx, cy, half, paint);
+        text.setTextSize(size * 0.38f);
+        text.setColor(cText);
+        String initial = bot.name.isEmpty() ? "?" : bot.name.substring(0, 1);
+        canvas.drawText(initial, cx, cy + text.getTextSize() * 0.34f, text);
+    }
+
+    private void drawEngineAvatar(Canvas canvas, float cx, float cy, float size) {
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(Math.max(1.5f, size * 0.10f));
+        paint.setColor(cAccent);
+        float half = size / 2f;
+        canvas.drawCircle(cx, cy, half * 0.48f, paint);
+        for (int i = 0; i < 8; i++) {
+            double a = Math.PI * 2 * i / 8;
+            float x1 = cx + (float) Math.cos(a) * half * 0.62f;
+            float y1 = cy + (float) Math.sin(a) * half * 0.62f;
+            float x2 = cx + (float) Math.cos(a) * half * 0.92f;
+            float y2 = cy + (float) Math.sin(a) * half * 0.92f;
+            canvas.drawLine(x1, y1, x2, y2, paint);
+        }
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(cAccent);
+        canvas.drawCircle(cx, cy, half * 0.18f, paint);
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    // ------------------------------------------------------------ settings
+
+    private void drawSettings(Canvas canvas) {
+        drawScreenHeader(canvas, "Настройки", "Вид и управление");
+
+        float left = width * 0.10f;
+        float right = width - left;
+        float top = unit * 0.205f;
+        float h = unit * 0.102f;
+        float gap = unit * 0.011f;
+
+        drawSettingRow(canvas, left, right, top, h, "Тема",
+                settings.getTheme().label, () -> {
+                    settings.setTheme(settings.getTheme().next());
+                    applyTheme();
+                    invalidate();
+                }, settingsHits);
+        drawSettingRow(canvas, left, right, top + (h + gap), h, "Фигуры",
+                settings.getPieceStyle().label, () -> {
+                    settings.setPieceStyle(settings.getPieceStyle().next());
+                    loadPieceBitmaps();
+                    invalidate();
+                }, settingsHits);
+        drawSettingRow(canvas, left, right, top + 2 * (h + gap), h, "Подсказки",
+                onOff(settings.hintsEnabled()), () -> {
+                    settings.setHints(!settings.hintsEnabled());
+                    invalidate();
+                }, settingsHits);
+        drawSettingRow(canvas, left, right, top + 3 * (h + gap), h, "Вибрация",
+                onOff(settings.hapticsEnabled()), () -> {
+                    settings.setHaptics(!settings.hapticsEnabled());
+                    if (settings.hapticsEnabled()) tapHaptic();
+                    invalidate();
+                }, settingsHits);
+        drawSettingRow(canvas, left, right, top + 4 * (h + gap), h, "Координаты",
+                onOff(settings.coordinatesEnabled()), () -> {
+                    settings.setCoordinates(!settings.coordinatesEnabled());
+                    invalidate();
+                }, settingsHits);
+
+        drawDoneButton(canvas, "Готово", () -> {
+            screen = returnScreen;
+            invalidate();
+        }, settingsHits);
+
+        text.setTextSize(Math.max(10f, unit * 0.022f));
+        text.setColor(cMuted);
+        float resetY = unit * 0.925f;
+        canvas.drawText("Сбросить вид", width / 2f, resetY, text);
+        RectF reset = new RectF(width / 2f - unit * 0.14f, resetY - unit * 0.033f,
+                width / 2f + unit * 0.14f, resetY + unit * 0.022f);
+        settingsHits.add(new Hit(reset, () -> {
+            settings.resetLook();
+            applyTheme();
+            loadPieceBitmaps();
+            tapHaptic();
+            invalidate();
+        }));
+    }
+
+    private void drawSettingRow(Canvas canvas, float left, float right, float top, float h,
+                                String label, String value, Runnable action, List<Hit> hits) {
+        RectF row = new RectF(left, top, right, top + h);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(cPanel);
+        canvas.drawRoundRect(row, unit * 0.028f, unit * 0.028f, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(1.2f);
+        paint.setColor(cEdge);
+        canvas.drawRoundRect(row, unit * 0.028f, unit * 0.028f, paint);
+
+        text.setTextAlign(Paint.Align.LEFT);
+        text.setTextSize(Math.max(12f, unit * 0.029f));
+        text.setColor(cText);
+        canvas.drawText(label, row.left + unit * 0.038f,
+                row.centerY() + text.getTextSize() * 0.34f, text);
+        text.setTextAlign(Paint.Align.CENTER);
+
+        float chipW = unit * 0.285f;
+        float chipH = unit * 0.067f;
+        RectF chip = new RectF(row.right - unit * 0.018f - chipW,
+                row.centerY() - chipH / 2f, row.right - unit * 0.018f,
+                row.centerY() + chipH / 2f);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(withAlpha(cAccent, 0x16));
+        canvas.drawRoundRect(chip, chipH / 2f, chipH / 2f, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(1f);
+        paint.setColor(withAlpha(cAccent, 0x66));
+        canvas.drawRoundRect(chip, chipH / 2f, chipH / 2f, paint);
+        text.setTextSize(Math.max(9f, unit * 0.021f));
+        text.setColor(cAccent);
+        canvas.drawText(value, chip.centerX(),
+                chip.centerY() + text.getTextSize() * 0.34f, text);
+
+        hits.add(new Hit(row, action));
+    }
+
+    private String onOff(boolean value) {
+        return value ? "Вкл" : "Выкл";
+    }
+
+    private void drawDoneButton(Canvas canvas, String label, Runnable action, List<Hit> hits) {
+        float w = width * 0.46f;
+        float h = unit * 0.10f;
+        float top = unit * 0.79f;
+        RectF button = new RectF(width / 2f - w / 2f, top,
+                width / 2f + w / 2f, top + h);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(cAccent);
+        canvas.drawRoundRect(button, h / 2f, h / 2f, paint);
+        text.setTextSize(Math.max(14f, unit * 0.031f));
+        text.setColor(COLOR_BUTTON_TEXT);
+        canvas.drawText(label, button.centerX(),
+                button.centerY() + text.getTextSize() * 0.34f, text);
+        hits.add(new Hit(button, action));
+    }
+
+    // ---------------------------------------------------------------- game
+
+    private void drawGame(Canvas canvas) {
+        if (menuOpen) {
+            // Hide the top and bottom bars while the sheet is open so their
+            // icons do not peek through outside the round menu circle.
+            drawBoard(canvas);
+            drawMenu(canvas);
+            return;
+        }
+        drawGameTopBar(canvas);
+        drawCaptured(canvas);
+        drawBoard(canvas);
+        drawBottomBar(canvas);
 
         if (promotionOpen) {
             drawPromotion(canvas);
         } else if (game.isGameOver() && !resultDismissed) {
             drawResult(canvas);
         }
-
-        if (game.isBotThinking() && !ambient) {
-            postInvalidateDelayed(120);
-        }
     }
 
-    private void drawMain(Canvas canvas) {
-        drawTopBar(canvas);
-        drawCaptured(canvas);
-        drawBoard(canvas);
-        drawBottomBar(canvas);
-    }
+    private void drawGameTopBar(Canvas canvas) {
+        float y = unit * 0.09f;
+        float chevronX = width * 0.25f;
+        RectF back = new RectF(chevronX - unit * 0.045f, y - unit * 0.045f,
+                chevronX + unit * 0.045f, y + unit * 0.045f);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(Math.max(1.8f, unit * 0.0045f));
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setColor(cText);
+        canvas.drawLine(chevronX + unit * 0.012f, y - unit * 0.018f,
+                chevronX - unit * 0.008f, y, paint);
+        canvas.drawLine(chevronX - unit * 0.008f, y,
+                chevronX + unit * 0.012f, y + unit * 0.018f, paint);
+        paint.setStrokeCap(Paint.Cap.BUTT);
+        gameHits.add(new Hit(back, () -> {
+            screen = Screen.HOME;
+            game.clearSelection();
+            invalidate();
+        }));
 
-    private void drawTopBar(Canvas canvas) {
-        text.setTextSize(Math.max(15f, width * 0.045f));
+        float pillW = Math.min(unit * 0.42f, 215f);
+        float pillH = unit * 0.062f;
+        RectF pill = new RectF(width / 2f - pillW / 2f, y - pillH / 2f,
+                width / 2f + pillW / 2f, y + pillH / 2f);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(cPanel);
+        canvas.drawRoundRect(pill, pillH / 2f, pillH / 2f, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(1f);
+        paint.setColor(cEdge);
+        canvas.drawRoundRect(pill, pillH / 2f, pillH / 2f, paint);
+        text.setTextSize(Math.max(10f, unit * 0.024f));
         text.setColor(statusColor());
-        float statusY = Math.max(26f, boardTop * 0.47f);
-        canvas.drawText(game.getStatusText(), width / 2f, statusY, text);
+        canvas.drawText(game.getStatusText(), pill.centerX(),
+                pill.centerY() + text.getTextSize() * 0.34f, text);
+
+        float avatarCx = width * 0.75f;
+        float avatarR = unit * 0.036f;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(withAlpha(cAccent, 0x20));
+        canvas.drawCircle(avatarCx, y, avatarR, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(1.2f);
+        paint.setColor(cAccent);
+        canvas.drawCircle(avatarCx, y, avatarR, paint);
+        drawBotAvatar(canvas, game.getBot(), avatarCx, y, avatarR * 1.12f);
+        RectF botHit = new RectF(avatarCx - avatarR, y - avatarR,
+                avatarCx + avatarR, y + avatarR);
+        gameHits.add(new Hit(botHit, () -> openBots(Screen.GAME)));
     }
 
     private int statusColor() {
-        if (game.isGameOver()) return COLOR_GOLD;
-        if (game.isBotThinking()) return COLOR_MUTED;
-        if (game.getBoard().isKingAttacked()) return COLOR_RED;
-        return COLOR_TEXT;
+        if (game.isGameOver()) return cGold;
+        if (game.isBotThinking()) return cMuted;
+        if (game.getBoard().isKingAttacked()) return cRed;
+        return cText;
     }
 
     private void drawCaptured(Canvas canvas) {
-        float icon = Math.max(12f, width * 0.032f);
+        float icon = Math.max(12f, unit * 0.032f);
         float y = boardTop - icon - 4f;
         float edge = width * 0.18f;
         drawCapturedRow(canvas, game.getCapturedByWhite(), edge, y, icon, false);
@@ -272,20 +1075,20 @@ final class ChessView extends View {
                 paint.setStyle(Paint.Style.FILL);
                 paint.setColor(ambient
                         ? (light ? COLOR_AMBIENT_LIGHT : COLOR_AMBIENT_DARK)
-                        : (light ? COLOR_LIGHT : COLOR_DARK));
+                        : (light ? cLight : cDark));
                 canvas.drawRect(rect, paint);
 
                 if (!ambient) {
                     if (lastMove != null && (lastMove.getFrom() == square || lastMove.getTo() == square)) {
-                        paint.setColor(COLOR_LAST);
+                        paint.setColor(cLast);
                         canvas.drawRect(rect, paint);
                     }
                     if (selected == square) {
-                        paint.setColor(COLOR_SELECTED);
+                        paint.setColor(cSelected);
                         canvas.drawRect(rect, paint);
                     }
                     if (checkSquare == square) {
-                        paint.setColor(COLOR_CHECK);
+                        paint.setColor(cCheck);
                         canvas.drawRect(rect, paint);
                     }
                 }
@@ -295,17 +1098,43 @@ final class ChessView extends View {
                     drawPiece(canvas, piece, rect, cell);
                 }
 
-                if (!ambient && selected != null && isTarget(square)) {
+                if (!ambient && settings.hintsEnabled() && selected != null && isTarget(square)) {
                     drawTarget(canvas, rect, cell, piece != Piece.NONE);
                 }
             }
         }
 
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(Math.max(1.5f, width * 0.004f));
-        paint.setColor(0x66000000);
+        paint.setStrokeWidth(Math.max(1.5f, unit * 0.004f));
+        paint.setColor(withAlpha(cEdge, 0x99));
         canvas.drawRect(new RectF(boardLeft, boardTop, boardLeft + boardSize,
                 boardTop + boardSize), paint);
+
+        if (!ambient && settings.coordinatesEnabled()) {
+            drawCoordinates(canvas, startFile, startRank, span, cell);
+        }
+    }
+
+    private void drawCoordinates(Canvas canvas, int startFile, int startRank, int span, float cell) {
+        text.setTextAlign(Paint.Align.LEFT);
+        text.setTextSize(Math.max(7f, cell * 0.15f));
+        text.setColor(withAlpha(cText, 0xAA));
+        for (int displayRank = startRank; displayRank < startRank + span; displayRank++) {
+            Square square = squareAt(startFile, displayRank);
+            int rank = rankOf(square) + 1;
+            float top = boardTop + (displayRank - startRank) * cell;
+            canvas.drawText(String.valueOf(rank), boardLeft + cell * 0.06f,
+                    top + cell * 0.20f, text);
+        }
+        for (int displayFile = startFile; displayFile < startFile + span; displayFile++) {
+            Square square = squareAt(displayFile, startRank + span - 1);
+            int file = fileOf(square);
+            float left = boardLeft + (displayFile - startFile) * cell;
+            float bottom = boardTop + boardSize;
+            canvas.drawText(String.valueOf((char) ('a' + file)).toUpperCase(Locale.US),
+                    left + cell * 0.06f, bottom - cell * 0.06f, text);
+        }
+        text.setTextAlign(Paint.Align.CENTER);
     }
 
     private boolean isTarget(Square square) {
@@ -320,7 +1149,7 @@ final class ChessView extends View {
         float cy = rect.centerY();
         paint.setStyle(capture ? Paint.Style.STROKE : Paint.Style.FILL);
         paint.setStrokeWidth(Math.max(2.5f, cell * 0.06f));
-        paint.setColor(COLOR_ACCENT);
+        paint.setColor(cAccent);
         if (capture) {
             canvas.drawCircle(cx, cy, cell * 0.37f, paint);
         } else {
@@ -352,21 +1181,29 @@ final class ChessView extends View {
     private void drawBottomBar(Canvas canvas) {
         // One large, unambiguous button under the board. Everything else lives
         // in the menu, so nothing important sits in the clipped round corners.
-        float buttonWidth = boardSize * 0.52f;
+        float buttonWidth = boardSize * 0.56f;
         float buttonHeight = Math.min(52f, Math.max(38f, boardSize * 0.115f));
         float top = boardTop + boardSize + 6f;
         RectF button = new RectF(width / 2f - buttonWidth / 2f, top,
                 width / 2f + buttonWidth / 2f, top + buttonHeight);
 
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(COLOR_ACCENT);
+        paint.setColor(cAccent);
         canvas.drawRoundRect(button, buttonHeight / 2f, buttonHeight / 2f, paint);
 
+        float dotsX = button.left + buttonHeight * 0.42f;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(COLOR_BUTTON_TEXT);
+        for (int i = -1; i <= 1; i++) {
+            canvas.drawCircle(dotsX, button.centerY() + i * buttonHeight * 0.19f,
+                    Math.max(1.6f, buttonHeight * 0.045f), paint);
+        }
+
         text.setTextSize(Math.min(24f, Math.max(16f, boardSize * 0.055f)));
-        text.setColor(0xFF102008);
-        canvas.drawText("Меню", button.centerX(),
+        text.setColor(COLOR_BUTTON_TEXT);
+        canvas.drawText("Меню", button.centerX() + buttonHeight * 0.16f,
                 button.centerY() + text.getTextSize() * 0.34f, text);
-        mainHits.add(new Hit(button, () -> {
+        gameHits.add(new Hit(button, () -> {
             menuOpen = true;
             invalidate();
         }));
@@ -377,69 +1214,191 @@ final class ChessView extends View {
         paint.setColor(COLOR_DIM);
         canvas.drawRect(0, 0, width, height, paint);
 
-        RectF panel = new RectF(24f, 28f, width - 24f, height - 28f);
-        paint.setColor(COLOR_PANEL);
-        canvas.drawRoundRect(panel, 26f, 26f, paint);
+        paint.setColor(cPanel);
+        canvas.drawCircle(width / 2f, height / 2f, unit * 0.48f, paint);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(2f);
-        paint.setColor(COLOR_PANEL_EDGE);
-        canvas.drawRoundRect(panel, 26f, 26f, paint);
+        paint.setStrokeWidth(1.5f);
+        paint.setColor(cEdge);
+        canvas.drawCircle(width / 2f, height / 2f, unit * 0.48f, paint);
 
-        text.setTextSize(Math.max(22f, width * 0.062f));
-        text.setColor(COLOR_ACCENT);
-        canvas.drawText("Gambit", width / 2f, panel.top + 42f, text);
+        text.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        text.setTextSize(Math.max(21f, unit * 0.052f));
+        text.setColor(cText);
+        canvas.drawText("Меню", width / 2f, unit * 0.135f, text);
+        text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        text.setTextSize(Math.max(10f, unit * 0.022f));
+        text.setColor(cMuted);
+        canvas.drawText("Партия · " + game.getBot().name + " · " + game.getColorChoice().label,
+                width / 2f, unit * 0.175f, text);
+
+        float closeX = width * 0.77f;
+        float closeY = unit * 0.135f;
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(Math.max(2.2f, unit * 0.0055f));
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setColor(cMuted);
+        float arm = unit * 0.019f;
+        canvas.drawLine(closeX - arm, closeY - arm, closeX + arm, closeY + arm, paint);
+        canvas.drawLine(closeX + arm, closeY - arm, closeX - arm, closeY + arm, paint);
+        paint.setStrokeCap(Paint.Cap.BUTT);
+        menuHits.add(new Hit(new RectF(closeX - unit * 0.05f, closeY - unit * 0.05f,
+                closeX + unit * 0.05f, closeY + unit * 0.05f), () -> {
+            menuOpen = false;
+            invalidate();
+        }));
 
         String[] items = {
                 "Новая партия",
-                "Сложность: " + game.getDifficulty().label,
-                "Цвет: " + game.getColorChoice().label,
-                "Перевернуть доску",
-                "Полная доска 8×8",
+                "Сменить бота",
+                "Настройки",
+                game.getColorChoice().label,
+                "Перевернуть",
                 "Отменить ход",
                 "Сдаться",
-                "Закрыть"
+                "Полная доска"
         };
-        float top = panel.top + 74f;
-        float row = (panel.bottom - top - 12f) / items.length;
-        text.setTextSize(Math.max(15f, width * 0.044f));
+        float gap = unit * 0.016f;
+        float buttonW = unit * 0.365f;
+        float buttonH = unit * 0.135f;
+        float gridLeft = width / 2f - buttonW - gap / 2f;
+        float gridTop = unit * 0.225f;
+        float rowGap = unit * 0.016f;
         for (int i = 0; i < items.length; i++) {
-            RectF rowRect = new RectF(panel.left + 10f, top + i * row,
-                    panel.right - 10f, top + (i + 1) * row);
-            text.setColor(i == items.length - 1 ? COLOR_MUTED : COLOR_TEXT);
-            canvas.drawText(items[i], width / 2f, rowRect.centerY() + text.getTextSize() * 0.34f, text);
-            final int index = i;
-            menuHits.add(new Hit(rowRect, () -> runMenuAction(index)));
-        }
+            int col = i % 2;
+            int row = i / 2;
+            RectF button = new RectF(gridLeft + col * (buttonW + gap),
+                    gridTop + row * (buttonH + rowGap),
+                    gridLeft + col * (buttonW + gap) + buttonW,
+                    gridTop + row * (buttonH + rowGap) + buttonH);
+            boolean primary = i == 0;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(primary ? cAccent : (i == 6 ? withAlpha(cRed, 0x18) : cPanel));
+            canvas.drawRoundRect(button, unit * 0.032f, unit * 0.032f, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(primary ? 1.5f : 1.2f);
+            paint.setColor(primary ? cAccent : (i == 6 ? withAlpha(cRed, 0x88) : cEdge));
+            canvas.drawRoundRect(button, unit * 0.032f, unit * 0.032f, paint);
 
-        if (!game.getEngineError().isEmpty()) {
-            text.setTextSize(Math.max(11f, width * 0.029f));
-            text.setColor(COLOR_RED);
-            canvas.drawText("Движок: ошибка, играет запасной ход", width / 2f,
-                    panel.bottom - 12f, text);
+            int iconColor = primary ? COLOR_BUTTON_TEXT : (i == 6 ? cRed : cAccent);
+            float iconCx = button.left + unit * 0.047f;
+            float iconCy = button.centerY();
+            drawMenuIcon(canvas, i, iconCx, iconCy, unit * 0.045f, iconColor);
+
+            text.setTextAlign(Paint.Align.LEFT);
+            text.setTextSize(Math.max(11f, unit * 0.026f));
+            text.setColor(primary ? COLOR_BUTTON_TEXT : (i == 6 ? cRed : cText));
+            canvas.drawText(items[i], button.left + unit * 0.088f,
+                    button.centerY() + text.getTextSize() * 0.34f, text);
+            text.setTextAlign(Paint.Align.CENTER);
+            final int index = i;
+            menuHits.add(new Hit(button, () -> runMenuAction(index)));
         }
+    }
+
+    private void drawMenuIcon(Canvas canvas, int index, float cx, float cy,
+                              float size, int color) {
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(Math.max(1.7f, size * 0.16f));
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setColor(color);
+        float half = size / 2f;
+        switch (index) {
+            case 0:
+                canvas.drawLine(cx - half, cy, cx + half, cy, paint);
+                canvas.drawLine(cx, cy - half, cx, cy + half, paint);
+                break;
+            case 1: {
+                Bitmap knight = pieceBitmaps.get(Piece.WHITE_KNIGHT.ordinal());
+                if (knight != null) {
+                    RectF dst = new RectF(cx - half, cy - half, cx + half, cy + half);
+                    canvas.drawBitmap(knight, null, dst, paint);
+                }
+                break;
+            }
+            case 2:
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setColor(color);
+                for (int i = -1; i <= 1; i++) {
+                    float y = cy + i * size * 0.28f;
+                    canvas.drawLine(cx - half, y, cx + half, y, paint);
+                    paint.setStyle(Paint.Style.FILL);
+                    canvas.drawCircle(cx + (i == 0 ? 0 : i * size * 0.22f), y,
+                            size * 0.08f, paint);
+                    paint.setStyle(Paint.Style.STROKE);
+                }
+                break;
+            case 3:
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(cLight);
+                canvas.drawCircle(cx - size * 0.18f, cy, size * 0.30f, paint);
+                paint.setColor(cDark);
+                canvas.drawCircle(cx + size * 0.18f, cy, size * 0.30f, paint);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setColor(color);
+                canvas.drawCircle(cx - size * 0.18f, cy, size * 0.30f, paint);
+                canvas.drawCircle(cx + size * 0.18f, cy, size * 0.30f, paint);
+                break;
+            case 4:
+                canvas.drawLine(cx - half, cy - half * 0.55f, cx + half, cy - half * 0.55f, paint);
+                canvas.drawLine(cx - half, cy + half * 0.55f, cx + half, cy + half * 0.55f, paint);
+                canvas.drawLine(cx + half, cy - half * 0.55f, cx + half, cy - half * 0.05f, paint);
+                canvas.drawLine(cx - half, cy + half * 0.05f, cx - half, cy + half * 0.55f, paint);
+                canvas.drawLine(cx + half, cy - half * 0.05f, cx + half - size * 0.14f, cy - half * 0.05f, paint);
+                canvas.drawLine(cx - half, cy + half * 0.05f, cx - half + size * 0.14f, cy + half * 0.05f, paint);
+                break;
+            case 5:
+                canvas.drawArc(new RectF(cx - half, cy - half, cx + half, cy + half),
+                        35f, 260f, false, paint);
+                canvas.drawLine(cx - half * 0.95f, cy - half * 0.45f,
+                        cx - half * 0.95f, cy - half * 0.95f, paint);
+                canvas.drawLine(cx - half * 0.95f, cy - half * 0.95f,
+                        cx - half * 0.45f, cy - half * 0.95f, paint);
+                break;
+            case 6:
+                canvas.drawLine(cx - half * 0.55f, cy - half, cx - half * 0.55f, cy + half, paint);
+                Path flag = new Path();
+                flag.moveTo(cx - half * 0.55f, cy - half);
+                flag.lineTo(cx + half * 0.75f, cy - half * 0.30f);
+                flag.lineTo(cx - half * 0.55f, cy + half * 0.32f);
+                flag.close();
+                paint.setStyle(Paint.Style.FILL);
+                canvas.drawPath(flag, paint);
+                break;
+            case 7:
+            default:
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setColor(color);
+                float box = size * 0.34f;
+                canvas.drawRect(cx - half, cy - half, cx - half + box, cy - half + box, paint);
+                canvas.drawRect(cx + half - box, cy - half, cx + half, cy - half + box, paint);
+                canvas.drawRect(cx - half, cy + half - box, cx - half + box, cy + half, paint);
+                canvas.drawRect(cx + half - box, cy + half - box, cx + half, cy + half, paint);
+                break;
+        }
+        paint.setStrokeCap(Paint.Cap.BUTT);
+        paint.setStyle(Paint.Style.FILL);
     }
 
     private void runMenuAction(int index) {
         switch (index) {
             case 0:
-                game.newGame();
-                menuOpen = false;
-                resultDismissed = false;
+                startNewGame();
                 break;
             case 1:
-                game.cycleDifficulty();
+                openBots(Screen.GAME);
                 break;
             case 2:
-                game.cycleColorAndNewGame();
-                menuOpen = false;
-                resultDismissed = false;
+                openSettings(Screen.GAME);
                 break;
             case 3:
-                game.flip();
+                game.cycleColorAndNewGame();
+                gameStarted = true;
+                resultDismissed = false;
                 menuOpen = false;
+                screen = Screen.GAME;
                 break;
             case 4:
-                game.clearSelection();
+                game.flip();
                 menuOpen = false;
                 break;
             case 5:
@@ -453,6 +1412,7 @@ final class ChessView extends View {
                 break;
             case 7:
             default:
+                game.clearSelection();
                 menuOpen = false;
                 break;
         }
@@ -466,15 +1426,15 @@ final class ChessView extends View {
 
         RectF panel = new RectF(width * 0.14f, height * 0.16f,
                 width * 0.86f, height * 0.84f);
-        paint.setColor(COLOR_PANEL);
+        paint.setColor(cPanel);
         canvas.drawRoundRect(panel, 24f, 24f, paint);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(2f);
-        paint.setColor(COLOR_PANEL_EDGE);
+        paint.setColor(cEdge);
         canvas.drawRoundRect(panel, 24f, 24f, paint);
 
-        text.setTextSize(Math.max(16f, width * 0.047f));
-        text.setColor(COLOR_TEXT);
+        text.setTextSize(Math.max(16f, unit * 0.047f));
+        text.setColor(cText);
         canvas.drawText("Выбери фигуру", width / 2f, panel.top + 40f, text);
 
         PieceType[] types = {PieceType.QUEEN, PieceType.ROOK, PieceType.BISHOP, PieceType.KNIGHT};
@@ -491,11 +1451,11 @@ final class ChessView extends View {
                     panel.left + gap + col * (cellW + gap) + cellW,
                     panel.top + 56f + row * (cellH + gap) + cellH);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(0xFF283128);
+            paint.setColor(withAlpha(cAccent, 0x12));
             canvas.drawRoundRect(button, 16f, 16f, paint);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(1.5f);
-            paint.setColor(COLOR_PANEL_EDGE);
+            paint.setColor(cEdge);
             canvas.drawRoundRect(button, 16f, 16f, paint);
 
             Piece promotion = Piece.make(game.getPlayerSide(), types[i]);
@@ -508,8 +1468,8 @@ final class ChessView extends View {
                         button.centerY() + size / 2f - 5f);
                 canvas.drawBitmap(bitmap, null, dst, paint);
             }
-            text.setTextSize(Math.max(11f, width * 0.028f));
-            text.setColor(COLOR_MUTED);
+            text.setTextSize(Math.max(11f, unit * 0.028f));
+            text.setColor(cMuted);
             canvas.drawText(labels[i], button.centerX(), button.bottom - 10f, text);
             final Piece choice = promotion;
             promotionHits.add(new Hit(button, () -> {
@@ -529,15 +1489,15 @@ final class ChessView extends View {
 
         RectF panel = new RectF(width * 0.12f, height * 0.24f,
                 width * 0.88f, height * 0.76f);
-        paint.setColor(COLOR_PANEL);
+        paint.setColor(cPanel);
         canvas.drawRoundRect(panel, 24f, 24f, paint);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(2f);
-        paint.setColor(COLOR_PANEL_EDGE);
+        paint.setColor(cEdge);
         canvas.drawRoundRect(panel, 24f, 24f, paint);
 
-        text.setTextSize(Math.max(17f, width * 0.05f));
-        text.setColor(COLOR_GOLD);
+        text.setTextSize(Math.max(17f, unit * 0.050f));
+        text.setColor(cGold);
         canvas.drawText(game.getResultText(), width / 2f, panel.top + 54f, text);
 
         String[] labels = {"Новая", "Доска", "Меню"};
@@ -549,10 +1509,14 @@ final class ChessView extends View {
             RectF button = new RectF(panel.left + 12f + i * (buttonW + gap), top,
                     panel.left + 12f + i * (buttonW + gap) + buttonW, top + buttonH);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(i == 0 ? COLOR_ACCENT : 0xFF283128);
+            paint.setColor(i == 0 ? cAccent : cPanel);
             canvas.drawRoundRect(button, 12f, 12f, paint);
-            text.setTextSize(Math.max(12f, width * 0.033f));
-            text.setColor(i == 0 ? 0xFF102008 : COLOR_TEXT);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1f);
+            paint.setColor(i == 0 ? cAccent : cEdge);
+            canvas.drawRoundRect(button, 12f, 12f, paint);
+            text.setTextSize(Math.max(12f, unit * 0.033f));
+            text.setColor(i == 0 ? COLOR_BUTTON_TEXT : cText);
             canvas.drawText(labels[i], button.centerX(),
                     button.centerY() + text.getTextSize() * 0.34f, text);
             final int index = i;
@@ -562,8 +1526,7 @@ final class ChessView extends View {
 
     private void runResultAction(int index) {
         if (index == 0) {
-            game.newGame();
-            resultDismissed = false;
+            startNewGame();
         } else if (index == 1) {
             resultDismissed = true;
         } else {
@@ -573,11 +1536,68 @@ final class ChessView extends View {
         invalidate();
     }
 
+    // ------------------------------------------------------------ actions
+
+    private void startNewGame() {
+        lastPly = 0;
+        game.newGame();
+        gameStarted = true;
+        screen = Screen.GAME;
+        menuOpen = false;
+        promotionOpen = false;
+        resultDismissed = false;
+        invalidate();
+    }
+
+    private void openBots(Screen from) {
+        returnScreen = from;
+        botTier = game.getBot().tier;
+        screen = Screen.BOTS;
+        menuOpen = false;
+        invalidate();
+    }
+
+    private void openSettings(Screen from) {
+        returnScreen = from;
+        screen = Screen.SETTINGS;
+        menuOpen = false;
+        invalidate();
+    }
+
+    private void tapHaptic() {
+        performHaptic(HapticFeedbackConstants.VIRTUAL_KEY);
+    }
+
+    private void performHaptic(int constant) {
+        if (settings.hapticsEnabled()) {
+            performHapticFeedback(constant);
+        }
+    }
+
+    // -------------------------------------------------------------- touch
+
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         if (event.getAction() != MotionEvent.ACTION_UP) return true;
         float x = event.getX();
         float y = event.getY();
+
+        if (ambient) return true;
+
+        switch (screen) {
+            case HOME:
+                runHit(homeHits, x, y);
+                return true;
+            case BOTS:
+                runHit(botHits, x, y);
+                return true;
+            case SETTINGS:
+                runHit(settingsHits, x, y);
+                return true;
+            case GAME:
+            default:
+                break;
+        }
 
         if (menuOpen) {
             runHit(menuHits, x, y);
@@ -591,7 +1611,7 @@ final class ChessView extends View {
             runHit(resultHits, x, y);
             return true;
         }
-        if (runHit(mainHits, x, y)) return true;
+        if (runHit(gameHits, x, y)) return true;
         if (isBoardPoint(x, y)) {
             handleBoardTap(x, y);
             return true;
@@ -629,7 +1649,7 @@ final class ChessView extends View {
         if (selected == null) {
             if (game.isOwnPiece(square)) {
                 game.select(square);
-                performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                tapHaptic();
             }
             return;
         }
@@ -640,7 +1660,7 @@ final class ChessView extends View {
         }
         if (game.isOwnPiece(square)) {
             game.select(square);
-            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            tapHaptic();
             return;
         }
         if (game.isLegalTarget(square)) {
@@ -738,6 +1758,10 @@ final class ChessView extends View {
 
     private static int rankOf(Square square) {
         return square.ordinal() / 8;
+    }
+
+    private static int withAlpha(int color, int alpha) {
+        return (color & 0x00FFFFFF) | ((alpha & 0xFF) << 24);
     }
 
     @Override
