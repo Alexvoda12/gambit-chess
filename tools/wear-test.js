@@ -106,10 +106,10 @@ check('bots are one scrollable list with the engine first',
   view.includes('drawEngineRow(canvas') && view.includes('botsScroll')
   && view.includes('MotionEvent.ACTION_MOVE')
   && !view.includes('drawBotTabs') && !view.includes('drawBotGrid'));
-check('engine keeps inline rating controls', view.includes('drawRoundButton(canvas, minus')
-  && view.includes('drawRoundButton(canvas, plus')
-  && view.includes('game.setProcessorRating(game.getProcessorRating() - 100)')
-  && view.includes('game.setProcessorRating(game.getProcessorRating() + 100)'));
+check('engine rating uses a draggable slider', view.includes('engineSliderTrack')
+  && view.includes('engineSliderHit') && view.includes('setEngineSliderFromX')
+  && view.includes('game.setProcessorRating(rating)')
+  && !view.includes('drawRoundButton'));
 for (const name of ['Тим', 'Мэри', 'Марк', 'Борис', 'София', 'Аиша', 'Елена',
   'Дэниел', 'Рафаэль', 'Анна', 'Зоя', 'Оскар', 'Мия', 'Клара', 'Джей',
   'Александр', 'Движок']) {

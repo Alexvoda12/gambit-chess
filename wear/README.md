@@ -17,8 +17,8 @@ The watch app has a proper home shell instead of dropping straight onto a board:
   **Играть / Продолжить** button, and shortcuts to **Боты** and **Настройки**.
 - **Bots** — the complete phone roster in one scrollable list. The adjustable
   **Движок** is always first, followed by all 16 human opponents from weakest
-  to strongest. Swipe the list to scroll; the engine has inline − / + controls
-  for its 600–2800 rating. Names, ratings, portraits and styles match the phone
+  to strongest. Swipe the list to scroll; drag the engine slider for its
+  600–2800 rating. Names, ratings, portraits and styles match the phone
   game; the selected opponent is saved and used for the next game.
 - **Settings** — theme (Gambit / Ночь / Классика), piece set (Ночь / Классика /
   День), legal-move hints, vibration, board coordinates, a sync status/refresh

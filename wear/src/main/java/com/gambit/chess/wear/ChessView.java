@@ -86,6 +86,9 @@ final class ChessView extends View {
     private float botsDownY;
     private float botsDownScroll;
     private boolean botsDragging;
+    private RectF engineSliderTrack;
+    private RectF engineSliderHit;
+    private boolean engineSliderDragging;
     private boolean gameStarted;
     private boolean ambient;
     private boolean menuOpen;
@@ -622,7 +625,7 @@ final class ChessView extends View {
         float viewportBottom = unit * 0.750f;
         float viewportH = viewportBottom - viewportTop;
         float gap = unit * 0.010f;
-        float engineH = unit * 0.134f;
+        float engineH = unit * 0.170f;
         float rowH = unit * 0.108f;
         int humans = 0;
         for (GameController.Bot bot : GameController.Bot.values()) {
@@ -632,6 +635,8 @@ final class ChessView extends View {
         if (humans > 0) total += humans * rowH + (humans - 1) * gap;
         botsMaxScroll = Math.max(0f, total - viewportH);
         botsScroll = Math.max(0f, Math.min(botsMaxScroll, botsScroll));
+        engineSliderTrack = null;
+        engineSliderHit = null;
 
         canvas.save();
         canvas.clipRect(left, viewportTop, right, viewportBottom);
@@ -664,52 +669,67 @@ final class ChessView extends View {
                                float h, float viewportTop, float viewportBottom) {
         GameController.Bot processor = GameController.Bot.PROCESSOR;
         boolean selected = game.getBot() == processor;
-        float cy = top + h / 2f;
         RectF row = new RectF(left, top, right, top + h);
         drawBotRowBackground(canvas, row, selected);
 
         float avatarCx = left + unit * 0.055f;
+        float avatarCy = top + h * 0.46f;
         float avatarSize = unit * 0.075f;
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(withAlpha(cAccent, selected ? 0x30 : 0x16));
-        canvas.drawCircle(avatarCx, cy, avatarSize * 0.56f, paint);
+        canvas.drawCircle(avatarCx, avatarCy, avatarSize * 0.56f, paint);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(1f);
         paint.setColor(withAlpha(cAccent, selected ? 0xCC : 0x66));
-        canvas.drawCircle(avatarCx, cy, avatarSize * 0.56f, paint);
-        drawBotAvatar(canvas, processor, avatarCx, cy, avatarSize);
+        canvas.drawCircle(avatarCx, avatarCy, avatarSize * 0.56f, paint);
+        drawBotAvatar(canvas, processor, avatarCx, avatarCy, avatarSize);
 
         text.setTextAlign(Paint.Align.LEFT);
         text.setTextSize(Math.max(14f, unit * 0.030f));
         text.setColor(cText);
-        canvas.drawText(processor.name, left + unit * 0.105f, cy - unit * 0.011f, text);
+        canvas.drawText(processor.name, left + unit * 0.105f,
+                top + unit * 0.046f, text);
         text.setTextSize(Math.max(9f, unit * 0.019f));
+        text.setColor(cMuted);
+        canvas.drawText("Сложность", left + unit * 0.105f,
+                top + unit * 0.088f, text);
+        text.setTextAlign(Paint.Align.RIGHT);
         text.setColor(cAccent);
-        canvas.drawText("Сложность " + game.getProcessorRating(),
-                left + unit * 0.105f, cy + unit * 0.031f, text);
+        canvas.drawText(String.valueOf(game.getProcessorRating()),
+                right - unit * 0.030f, top + unit * 0.088f, text);
+
+        RectF track = new RectF(left + unit * 0.105f, top + unit * 0.116f,
+                right - unit * 0.030f, top + unit * 0.128f);
+        float t = (game.getProcessorRating() - 600f) / 2200f;
+        t = Math.max(0f, Math.min(1f, t));
+        float thumbX = track.left + track.width() * t;
+        float thumbR = unit * 0.019f;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(withAlpha(cEdge, 0xAA));
+        canvas.drawRoundRect(track, track.height() / 2f, track.height() / 2f, paint);
+        paint.setColor(cAccent);
+        canvas.drawRoundRect(new RectF(track.left, track.top, thumbX,
+                track.bottom), track.height() / 2f, track.height() / 2f, paint);
+        paint.setColor(cBg);
+        canvas.drawCircle(thumbX, track.centerY(), thumbR + unit * 0.004f, paint);
+        paint.setColor(cAccent);
+        canvas.drawCircle(thumbX, track.centerY(), thumbR, paint);
+
+        text.setTextSize(Math.max(8f, unit * 0.016f));
+        text.setColor(cMuted);
+        text.setTextAlign(Paint.Align.LEFT);
+        canvas.drawText("600", track.left, top + unit * 0.153f, text);
+        text.setTextAlign(Paint.Align.RIGHT);
+        canvas.drawText("2800", track.right, top + unit * 0.153f, text);
         text.setTextAlign(Paint.Align.CENTER);
 
-        float radius = unit * 0.023f;
-        float controlGap = unit * 0.014f;
-        float plusRight = right - unit * 0.030f;
-        RectF plus = new RectF(plusRight - radius * 2f, cy - radius,
-                plusRight, cy + radius);
-        RectF minus = new RectF(plus.left - controlGap - radius * 2f, cy - radius,
-                plus.left - controlGap, cy + radius);
-        drawRoundButton(canvas, minus, "−");
-        drawRoundButton(canvas, plus, "+");
-        addClippedHit(minus, viewportTop, viewportBottom, () -> {
-            game.setBot(processor);
-            game.setProcessorRating(game.getProcessorRating() - 100);
-            tapHaptic();
-            invalidate();
-        });
-        addClippedHit(plus, viewportTop, viewportBottom, () -> {
-            game.setBot(processor);
-            game.setProcessorRating(game.getProcessorRating() + 100);
-            tapHaptic();
-            invalidate();
-        });
+        engineSliderTrack = track;
+        float hitTop = Math.max(track.centerY() - unit * 0.036f, viewportTop);
+        float hitBottom = Math.min(track.centerY() + unit * 0.036f, viewportBottom);
+        if (hitBottom > hitTop) {
+            engineSliderHit = new RectF(track.left - unit * 0.025f, hitTop,
+                    track.right + unit * 0.025f, hitBottom);
+        }
         addClippedHit(row, viewportTop, viewportBottom, () -> {
             game.setBot(processor);
             tapHaptic();
@@ -775,14 +795,19 @@ final class ChessView extends View {
         botHits.add(new Hit(new RectF(rect.left, hitTop, rect.right, hitBottom), action));
     }
 
-    private void drawRoundButton(Canvas canvas, RectF rect, String label) {
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(cAccent);
-        canvas.drawCircle(rect.centerX(), rect.centerY(), rect.width() / 2f, paint);
-        text.setTextSize(Math.max(17f, unit * 0.038f));
-        text.setColor(COLOR_BUTTON_TEXT);
-        canvas.drawText(label, rect.centerX(),
-                rect.centerY() + text.getTextSize() * 0.34f, text);
+    private void setEngineSliderFromX(float x) {
+        if (engineSliderTrack == null || engineSliderTrack.width() <= 0f) return;
+        float t = (x - engineSliderTrack.left) / engineSliderTrack.width();
+        t = Math.max(0f, Math.min(1f, t));
+        int rating = 600 + Math.round(t * 22f) * 100;
+        if (game.getBot() != GameController.Bot.PROCESSOR) {
+            game.setBot(GameController.Bot.PROCESSOR);
+        }
+        if (game.getProcessorRating() != rating) {
+            game.setProcessorRating(rating);
+            tapHaptic();
+        }
+        invalidate();
     }
 
     private void drawBotAvatar(Canvas canvas, GameController.Bot bot,
@@ -1569,6 +1594,7 @@ final class ChessView extends View {
         returnScreen = from;
         botsScroll = 0f;
         botsDragging = false;
+        engineSliderDragging = false;
         screen = Screen.BOTS;
         menuOpen = false;
         invalidate();
@@ -1603,12 +1629,21 @@ final class ChessView extends View {
 
         if (screen == Screen.BOTS) {
             if (action == MotionEvent.ACTION_DOWN) {
+                if (engineSliderHit != null && engineSliderHit.contains(x, y)) {
+                    engineSliderDragging = true;
+                    setEngineSliderFromX(x);
+                    return true;
+                }
                 botsDownY = y;
                 botsDownScroll = botsScroll;
                 botsDragging = false;
                 return true;
             }
             if (action == MotionEvent.ACTION_MOVE) {
+                if (engineSliderDragging) {
+                    setEngineSliderFromX(x);
+                    return true;
+                }
                 float dy = botsDownY - y;
                 if (Math.abs(dy) > unit * 0.012f) {
                     botsDragging = true;
@@ -1620,9 +1655,15 @@ final class ChessView extends View {
             }
             if (action == MotionEvent.ACTION_CANCEL) {
                 botsDragging = false;
+                engineSliderDragging = false;
                 return true;
             }
             if (action != MotionEvent.ACTION_UP) return true;
+            if (engineSliderDragging) {
+                setEngineSliderFromX(x);
+                engineSliderDragging = false;
+                return true;
+            }
             if (botsDragging) {
                 botsDragging = false;
                 return true;
