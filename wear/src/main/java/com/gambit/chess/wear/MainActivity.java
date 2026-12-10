@@ -21,6 +21,7 @@ public final class MainActivity extends FragmentActivity
     private ChessView view;
     private GameController game;
     private WatchSettings settings;
+    private WearSyncClient sync;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -38,7 +39,33 @@ public final class MainActivity extends FragmentActivity
         settings = new WatchSettings(this);
         game = new GameController(this, settings, this);
         view = new ChessView(this, game, settings);
+        sync = new WearSyncClient(this, settings, game, new WearSyncClient.Listener() {
+            @Override
+            public void onSyncStatus(String status) {
+                if (view != null) view.setSyncStatus(syncLabel(status),
+                        WearSyncClient.STATUS_CONNECTED.equals(status));
+            }
+
+            @Override
+            public void onRemoteState() {
+                if (view != null) view.onRemoteState();
+            }
+        });
+        settings.setOnChanged(() -> {
+            if (sync != null) sync.publishSoon();
+        });
+        view.setSyncAction(() -> {
+            if (sync != null) sync.syncNow();
+        });
         setContentView(view);
+        sync.start();
+    }
+
+    private static String syncLabel(String status) {
+        if (WearSyncClient.STATUS_CONNECTED.equals(status)) return "телефон";
+        if (WearSyncClient.STATUS_SYNCING.equals(status)) return "обмен…";
+        if (WearSyncClient.STATUS_UNAVAILABLE.equals(status)) return "нет Play Services";
+        return "нет связи";
     }
 
     @Override
@@ -67,6 +94,7 @@ public final class MainActivity extends FragmentActivity
     @Override
     public void onGameChanged() {
         if (view != null) view.onGameChanged();
+        if (sync != null) sync.publishSoon();
     }
 
     @Override
@@ -88,6 +116,10 @@ public final class MainActivity extends FragmentActivity
 
     @Override
     protected void onDestroy() {
+        if (sync != null) {
+            sync.stop();
+            sync = null;
+        }
         if (game != null) game.close();
         super.onDestroy();
     }

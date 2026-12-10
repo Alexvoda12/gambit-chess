@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private StockfishEngine stockfish;
+    private WearSync wearSync;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -100,6 +101,17 @@ public class MainActivity extends Activity {
 
         stockfish = new StockfishEngine(new File(getApplicationInfo().nativeLibraryDir, "libstockfish.so"));
         GambitNotifications.ensureChannel(this);
+        wearSync = new WearSync(this, new WearSync.Listener() {
+            @Override
+            public void onStatus(String status) {
+                runJs("window.GambitSync&&GambitSync.nativeStatus(" + JSONObject.quote(status) + ")");
+            }
+
+            @Override
+            public void onWatchState(String json) {
+                runJs("window.GambitSync&&GambitSync.applyWatch(" + JSONObject.quote(json) + ")");
+            }
+        });
 
         webView.addJavascriptInterface(new NativeBridge(), "GambitNative");
         webView.setWebViewClient(new LocalAssetClient());
@@ -203,9 +215,36 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void runJs(String script) {
+        if (webView == null) return;
+        runOnUiThread(() -> {
+            if (webView != null) webView.evaluateJavascript(script, null);
+        });
+    }
+
     private class NativeBridge {
         private volatile String activeReviewRequestId = "";
         private volatile String activeBenchmarkRequestId = "";
+
+        @JavascriptInterface
+        public void wearSyncStart() {
+            if (wearSync != null) wearSync.start();
+        }
+
+        @JavascriptInterface
+        public void wearSyncPush(String json) {
+            if (wearSync != null) wearSync.pushPhoneState(json);
+        }
+
+        @JavascriptInterface
+        public void wearSyncNow() {
+            if (wearSync != null) wearSync.syncNow();
+        }
+
+        @JavascriptInterface
+        public String wearSyncStatus() {
+            return wearSync == null ? "" : wearSync.status();
+        }
 
         @JavascriptInterface
         public void openExternalUrl(final String rawUrl) {
@@ -651,6 +690,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (wearSync != null) {
+            wearSync.stop();
+            wearSync = null;
+        }
         if (stockfish != null) {
             stockfish.close();
             stockfish = null;

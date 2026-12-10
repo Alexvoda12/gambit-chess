@@ -1,7 +1,9 @@
 # Gambit Chess for Wear OS
 
 Native Wear OS companion for the phone game. It runs standalone on the watch:
-no phone, no WebView, no network.
+no phone, WebView or network is required for play. When the paired phone has
+Gambit installed, Google Play services Wearable Data Layer keeps the current
+game and the player's settings in sync.
 
 The first target is the Samsung Galaxy Watch7 (`SM-L715F`, 498×498 round,
 Android 17 / SDK 37, `armeabi-v7a`). The app is a normal Android watch app and
@@ -19,7 +21,8 @@ The watch app has a proper home shell instead of dropping straight onto a board:
   portraits and styles match the phone game; the selected opponent is saved
   and used for the next game.
 - **Settings** — theme (Gambit / Ночь / Классика), piece set (Ночь / Классика /
-  День), legal-move hints, vibration, board coordinates, and a look reset.
+  День), legal-move hints, vibration, board coordinates, a sync status/refresh
+  row, and a look reset.
 - **Game** — the board, compact status pill, opponent shortcut, captured row
   and one large **Меню** button.
 
@@ -43,6 +46,26 @@ haptics and coordinates are stored in `SharedPreferences` and survive restarts.
 - The watch vibrates after every move; a check uses a longer vibration.
   Vibration and hints can be disabled in Settings.
 - Ambient mode dims the board instead of keeping the screen fully awake.
+
+## Phone sync
+
+The watch and phone use the Google Play services **Wearable Data Layer**:
+
+- The phone publishes a gzipped snapshot of games, rating, profile and settings
+  to the `/gambit/phone_state` data item.
+- The watch publishes its current game and changed settings to
+  `/gambit/watch_state`. Only settings the player changed on the watch are
+  applied on the phone, so default watch values cannot overwrite a custom phone
+  setup.
+- A game played or continued on the watch is merged into the phone archive with
+  its moves, result and rating delta. Opening an unfinished phone game on the
+  watch continues the same record.
+- The **Синхронизация** row in Settings shows **телефон**, **обмен…**,
+  **нет связи** or **нет Play Services**. Tapping it requests a fresh exchange.
+
+Sync is optional and does not block offline play. Both APKs must share the
+package `com.gambit.chess` and the Gambit signing key; the old
+`com.gambit.chess.wear` package is retired.
 
 The board is sized to stay inside the round display. The menu button is the
 only control below it, so nothing important sits in the clipped corners.
@@ -91,9 +114,10 @@ adb -s <watch-serial> install -r wear/build/outputs/apk/release/wear-release.apk
 
 ```text
 wear/src/main/java/com/gambit/chess/wear/
-├── MainActivity.java      # FragmentActivity + ambient support
-├── GameController.java    # chesslib game state, bot turns, undo, result
-├── WatchSettings.java     # persisted theme, pieces, bot, colour, haptics
+├── MainActivity.java      # FragmentActivity, ambient support, sync wiring
+├── GameController.java    # chesslib game state, bot turns, undo, result, sync
+├── WatchSettings.java     # persisted theme, pieces, bot, colour, dirty sync
+├── WearSyncClient.java    # Google Play services Wearable Data Layer
 ├── ChessView.java         # home, bots, settings and board screens
 └── StockfishEngine.java   # UCI wrapper for the native binary
 ```
@@ -108,11 +132,14 @@ node tools/wear-test.js
 
 They verify the watch module, manifest, ABI binaries, bot roster, home/bots/
 settings screens, persisted appearance settings, board layout rules,
-tap-tap/zoom code, menu actions, haptics and ambient support. The normal phone
-suite remains available through `for t in tools/*-test.js; do node "$t"; done`.
+tap-tap/zoom code, menu actions, haptics, ambient support and the Wearable Data
+Layer bridge. The normal phone suite remains available through
+`for t in tools/*-test.js; do node "$t"; done`.
 
 ## Version
 
-Current watch build: **0.3.0** (`versionCode 4`), package
-`com.gambit.chess.wear`. The phone app keeps its own version and package
-(`com.gambit.chess`).
+Current watch build: **1.3.26** (`versionCode 71`), package
+`com.gambit.chess`. The watch and phone intentionally share a package and the
+Gambit signer so Google Play services can sync them. Installing this build
+alongside the old `com.gambit.chess.wear` app creates a second watch app; remove
+the old package after verifying the new one.

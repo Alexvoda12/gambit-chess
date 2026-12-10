@@ -3,6 +3,14 @@ package com.gambit.chess.wear;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import com.github.bhlangonijr.chesslib.Side;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.HashSet;
+import java.util.Set;
+
 /**
  * Small persisted preference store for the watch app.
  *
@@ -85,6 +93,7 @@ final class WatchSettings {
     private static final String KEY_BOT = "bot_id";
     private static final String KEY_PROCESSOR = "processor_rating";
     private static final String KEY_COLOR = "colour";
+    private static final String KEY_DIRTY = "sync_dirty";
 
     private final SharedPreferences prefs;
     private Theme theme;
@@ -95,6 +104,9 @@ final class WatchSettings {
     private GameController.Bot bot;
     private GameController.ColorChoice color;
     private int processorRating;
+    private Runnable onChanged;
+    private boolean applyingRemote;
+    private final Set<String> dirty = new HashSet<>();
 
     WatchSettings(Context context) {
         prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -111,6 +123,37 @@ final class WatchSettings {
                 (prefs.getInt(KEY_PROCESSOR, 1200) / 100) * 100));
         color = pick(GameController.ColorChoice.values(), prefs.getInt(KEY_COLOR, 0),
                 GameController.ColorChoice.WHITE);
+        Set<String> savedDirty = prefs.getStringSet(KEY_DIRTY, null);
+        if (savedDirty != null) dirty.addAll(savedDirty);
+    }
+
+    void setOnChanged(Runnable listener) {
+        onChanged = listener;
+    }
+
+    void setRemoteApply(boolean value) {
+        applyingRemote = value;
+    }
+
+    private void markDirty(String key) {
+        if (applyingRemote) return;
+        dirty.add(key);
+        prefs.edit().putStringSet(KEY_DIRTY, new HashSet<>(dirty)).apply();
+    }
+
+    private void notifyChanged() {
+        if (!applyingRemote && onChanged != null) onChanged.run();
+    }
+
+    boolean hasDirty() {
+        return !dirty.isEmpty();
+    }
+
+    boolean clearDirty() {
+        if (dirty.isEmpty()) return false;
+        dirty.clear();
+        prefs.edit().remove(KEY_DIRTY).apply();
+        return true;
     }
 
     Theme getTheme() {
@@ -147,42 +190,58 @@ final class WatchSettings {
 
     void setTheme(Theme value) {
         theme = value;
+        markDirty("theme");
         prefs.edit().putInt(KEY_THEME, value.ordinal()).apply();
+        notifyChanged();
     }
 
     void setPieceStyle(PieceStyle value) {
         pieceStyle = value;
+        markDirty("pieces");
         prefs.edit().putInt(KEY_PIECES, value.ordinal()).apply();
+        notifyChanged();
     }
 
     void setHints(boolean value) {
         hints = value;
+        markDirty("showLegal");
         prefs.edit().putBoolean(KEY_HINTS, value).apply();
+        notifyChanged();
     }
 
     void setHaptics(boolean value) {
         haptics = value;
+        markDirty("haptics");
         prefs.edit().putBoolean(KEY_HAPTICS, value).apply();
+        notifyChanged();
     }
 
     void setCoordinates(boolean value) {
         coordinates = value;
+        markDirty("coords");
         prefs.edit().putBoolean(KEY_COORDS, value).apply();
+        notifyChanged();
     }
 
     void setBot(GameController.Bot value) {
         bot = value;
+        markDirty("botId");
         prefs.edit().putString(KEY_BOT, value.id).apply();
+        notifyChanged();
     }
 
     void setProcessorRating(int value) {
         processorRating = Math.max(600, Math.min(2800, (value / 100) * 100));
+        markDirty("processorRating");
         prefs.edit().putInt(KEY_PROCESSOR, processorRating).apply();
+        notifyChanged();
     }
 
     void setColorChoice(GameController.ColorChoice value) {
         color = value;
+        markDirty("color");
         prefs.edit().putInt(KEY_COLOR, value.ordinal()).apply();
+        notifyChanged();
     }
 
     void resetLook() {
@@ -191,12 +250,129 @@ final class WatchSettings {
         hints = true;
         haptics = true;
         coordinates = false;
+        dirty.add("theme");
+        dirty.add("pieces");
+        dirty.add("showLegal");
+        dirty.add("haptics");
+        dirty.add("coords");
         prefs.edit()
                 .putInt(KEY_THEME, theme.ordinal())
                 .putInt(KEY_PIECES, pieceStyle.ordinal())
                 .putBoolean(KEY_HINTS, hints)
                 .putBoolean(KEY_HAPTICS, haptics)
                 .putBoolean(KEY_COORDS, coordinates)
+                .putStringSet(KEY_DIRTY, new HashSet<>(dirty))
+                .apply();
+        notifyChanged();
+    }
+
+    JSONObject toJson() {
+        JSONObject out = new JSONObject();
+        try {
+            out.put("botId", bot.id);
+            out.put("processorRating", processorRating);
+            out.put("color", color.side == Side.WHITE ? "w" : "b");
+            out.put("haptics", haptics);
+            out.put("coords", coordinates);
+            out.put("showLegal", hints);
+            out.put("appTheme", theme.name());
+            out.put("pieceSet", pieceStyle.assetDir);
+            JSONArray list = new JSONArray();
+            for (String key : dirty) list.put(key);
+            out.put("dirty", list);
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    boolean applyFromPhone(JSONObject state) {
+        if (state == null) return false;
+        boolean previous = applyingRemote;
+        applyingRemote = true;
+        boolean changed = false;
+        try {
+            JSONObject prefsJson = state.optJSONObject("prefs");
+            if (prefsJson != null) {
+                if (!dirty.contains("botId")) {
+                    GameController.Bot nextBot = GameController.Bot.byId(
+                            prefsJson.optString("botId", bot.id));
+                    if (nextBot != bot) {
+                        bot = nextBot;
+                        changed = true;
+                    }
+                }
+                if (!dirty.contains("processorRating")) {
+                    int nextProcessor = prefsJson.optInt("processorRating", processorRating);
+                    nextProcessor = Math.max(600, Math.min(2800, (nextProcessor / 100) * 100));
+                    if (nextProcessor != processorRating) {
+                        processorRating = nextProcessor;
+                        changed = true;
+                    }
+                }
+                if (!dirty.contains("color")) {
+                    String nextColor = prefsJson.optString("color", "");
+                    if ("w".equals(nextColor) && color != GameController.ColorChoice.WHITE) {
+                        color = GameController.ColorChoice.WHITE;
+                        changed = true;
+                    } else if ("b".equals(nextColor) && color != GameController.ColorChoice.BLACK) {
+                        color = GameController.ColorChoice.BLACK;
+                        changed = true;
+                    }
+                }
+            }
+            JSONObject settingsJson = state.optJSONObject("settings");
+            if (settingsJson != null) {
+                if (!dirty.contains("haptics")) {
+                    boolean nextHaptics = settingsJson.optBoolean("haptics", haptics);
+                    if (nextHaptics != haptics) { haptics = nextHaptics; changed = true; }
+                }
+                if (!dirty.contains("coords")) {
+                    boolean nextCoords = settingsJson.optBoolean("coords", coordinates);
+                    if (nextCoords != coordinates) { coordinates = nextCoords; changed = true; }
+                }
+                if (!dirty.contains("showLegal")) {
+                    boolean nextHints = settingsJson.optBoolean("showLegal", hints);
+                    if (nextHints != hints) { hints = nextHints; changed = true; }
+                }
+                if (!dirty.contains("theme")) {
+                    String appTheme = settingsJson.optString("appTheme", "");
+                    Theme nextTheme = "dark".equals(appTheme) ? Theme.MIDNIGHT
+                            : "light".equals(appTheme) ? Theme.CLASSIC : Theme.GAMBIT;
+                    if (!appTheme.isEmpty() && nextTheme != theme) {
+                        theme = nextTheme;
+                        changed = true;
+                    }
+                }
+                if (!dirty.contains("pieces")) {
+                    String nextPieces = settingsJson.optString("pieceSet", "");
+                    if ("classic".equals(nextPieces) && pieceStyle != PieceStyle.CLASSIC) {
+                        pieceStyle = PieceStyle.CLASSIC;
+                        changed = true;
+                    } else if ("minimal".equals(nextPieces) && pieceStyle != PieceStyle.NIGHT) {
+                        pieceStyle = PieceStyle.NIGHT;
+                        changed = true;
+                    }
+                }
+            }
+            if (changed) persistAll();
+        } finally {
+            applyingRemote = previous;
+        }
+        if (changed && !previous) notifyChanged();
+        return changed;
+    }
+
+    private void persistAll() {
+        prefs.edit()
+                .putInt(KEY_THEME, theme.ordinal())
+                .putInt(KEY_PIECES, pieceStyle.ordinal())
+                .putBoolean(KEY_HINTS, hints)
+                .putBoolean(KEY_HAPTICS, haptics)
+                .putBoolean(KEY_COORDS, coordinates)
+                .putString(KEY_BOT, bot.id)
+                .putInt(KEY_PROCESSOR, processorRating)
+                .putInt(KEY_COLOR, color.ordinal())
+                .putStringSet(KEY_DIRTY, new HashSet<>(dirty))
                 .apply();
     }
 

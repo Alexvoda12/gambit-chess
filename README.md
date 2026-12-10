@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.3.25-81b64c?style=flat-square" alt="Version 1.3.25">
-  <img src="https://img.shields.io/badge/versionCode-70-4aa8df?style=flat-square" alt="versionCode 70">
-  <img src="https://img.shields.io/badge/Wear%20OS-0.3.0-4285f4?style=flat-square" alt="Wear OS 0.3.0">
+  <img src="https://img.shields.io/badge/version-1.3.26-81b64c?style=flat-square" alt="Version 1.3.26">
+  <img src="https://img.shields.io/badge/versionCode-71-4aa8df?style=flat-square" alt="versionCode 71">
+  <img src="https://img.shields.io/badge/Wear%20OS-1.3.26-4285f4?style=flat-square" alt="Wear OS 1.3.26">
   <img src="https://img.shields.io/badge/Android-6.0%2B-3ddc84?style=flat-square" alt="Android 6.0+">
   <img src="https://img.shields.io/badge/play-offline-ff6b6b?style=flat-square" alt="Offline">
 </p>
@@ -218,8 +218,10 @@ You can also open the project in Android Studio and use **Build > Build App Bund
 
 ## Wear OS
 
-The `wear` module is a native Wear OS app with package `com.gambit.chess.wear`.
-It is standalone: no phone, WebView, or network is required.
+The `wear` module is a native Wear OS app with package `com.gambit.chess`.
+It is standalone: no phone, WebView, or network is required for play. When a
+paired phone has the Gambit app, Google Play services Wearable Data Layer syncs
+the current game, settings and the phone game archive between both devices.
 
 ```bash
 export ANDROID_HOME=$HOME/Android/Sdk
@@ -305,7 +307,7 @@ gambit-chess/
 │       ├── js/                  # engine, UI, lessons, review, features
 │       ├── fonts/ and img/      # offline fonts, pieces, avatars, flags
 │       └── *.json               # puzzles, lessons, review templates
-├── wear/                        # native Wear OS app (com.gambit.chess.wear)
+├── wear/                        # native Wear OS app (com.gambit.chess)
 │   ├── src/main/java/           # MainActivity, GameController, WatchSettings, ChessView, engine
 │   ├── src/main/jniLibs/        # 32-bit ARM + x86_64 Stockfish binaries
 │   ├── src/main/assets/         # night, classic and day piece art
@@ -330,9 +332,20 @@ gambit-chess/
 
 ## Version
 
-Current phone release: **1.3.25** (`versionCode 70`), package `com.gambit.chess`.
+Current phone release: **1.3.26** (`versionCode 71`), package `com.gambit.chess`.
 
-Current watch release: **0.3.0** (`versionCode 4`), package `com.gambit.chess.wear`.
+Current watch release: **1.3.26** (`versionCode 71`), package `com.gambit.chess`.
+The watch and phone intentionally share a package so the Wearable Data Layer
+can sync them; the old `com.gambit.chess.wear` package is retired.
+
+### Watch sync
+
+Phone: **Настройки → Устройства → Синхронизация с часами**. The phone sends a
+compressed snapshot of games, rating, profile and settings through Google Play
+services. Watch: the **Синхронизация** row in Settings shows the connection and
+starts a manual refresh. A game continued on the watch is merged back into the
+phone archive with its result and rating change. Both APKs must use the same
+package and signer; the existing Gambit signer is unchanged.
 
 <p align="left">
   <img src="docs/screenshots/icon.png" alt="Gambit app icon" width="88">

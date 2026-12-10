@@ -3,7 +3,7 @@
   'use strict';
   const App = {
     KEY: 'gambit_state_v2',
-    version: '1.3.25',
+    version: '1.3.26',
     U: global.GambitUI,
     D: global.GambitData,
     C: global.ChessEngine,
@@ -2389,6 +2389,16 @@
         </div>
         <p class="tiny muted" style="margin:7px 2px 0;line-height:1.45">Если серия под угрозой, напоминания приходят чаще и становятся настойчивее. Отключаются здесь.</p>
         <button class="btn btn-secondary btn-sm" data-act="preview-notification" style="margin:6px 0 12px">Проверить уведомление</button>
+        <div class="mini-label" style="margin-top:14px">Устройства</div>
+        <div class="setting-group" style="padding:0;margin-bottom:12px">
+          <button class="menu-row" data-act="wear-sync" style="border:0;background:transparent;color:inherit">
+            <span class="mr-ico">${App.icon('refresh', 17)}</span>
+            <span class="mr-t">Синхронизация с часами</span>
+            <span class="mr-v" data-wear-sync-status>${global.GambitSync ? GambitSync.statusLabel() : 'Android'}</span>
+            ${App.icon('chevron', 16, 'chev')}
+          </button>
+        </div>
+        <p class="tiny muted" style="margin:0 2px 12px;line-height:1.45">Партии, рейтинг, профиль и настройки сохраняются на телефоне и часах через Google Play. Нажмите, чтобы синхронизировать сейчас.</p>
         <div class="mini-label" style="margin-top:14px">Разбор партии</div>
         <div class="setting-group" style="padding:0">
           ${toggleRow('analysisBestArrows', 'Стрелка лучшего хода (зелёная)', 'eye')}
@@ -2778,6 +2788,10 @@
         } else {
           App.toast('Доступно только в Android', 'red');
         }
+        break;
+      case 'wear-sync':
+        if (global.GambitSync) GambitSync.syncNow();
+        else App.toast('Синхронизация доступна только в Android');
         break;
       case 'reset-progress':
         App.closeTopLayer();

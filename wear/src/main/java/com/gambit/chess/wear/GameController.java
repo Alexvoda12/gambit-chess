@@ -156,6 +156,10 @@ final class GameController {
     private final Deque<MoveRecord> history = new ArrayDeque<>();
     private int botGeneration;
     private int engineDepth;
+    private String recordId = "";
+    private long startedAt;
+    private long updatedAt;
+    private long finishedAt;
 
     GameController(Context context, WatchSettings settings, Listener listener) {
         this.settings = settings;
@@ -184,12 +188,19 @@ final class GameController {
         capturedByBlack.clear();
         history.clear();
         engineDepth = 0;
+        recordId = "";
+        startedAt = 0L;
+        updatedAt = 0L;
+        finishedAt = 0L;
         updateStatus();
     }
 
     void newGame() {
         cancelBot(false);
         resetState();
+        recordId = "watch-" + System.currentTimeMillis();
+        startedAt = System.currentTimeMillis();
+        updatedAt = startedAt;
         notifyChanged();
         if (board.getSideToMove() != playerSide) startBotIfNeeded();
         else stopEngineInBackground();
@@ -353,6 +364,7 @@ final class GameController {
         lastMove = move;
         selected = null;
         selectedMoves.clear();
+        updatedAt = System.currentTimeMillis();
         updateStatus();
         notifyChanged();
 
@@ -368,18 +380,21 @@ final class GameController {
             gameOver = true;
             resultText = board.getSideToMove() == playerSide ? "Мат. Вы проиграли" : "Мат. Вы победили";
             statusText = resultText;
+            if (finishedAt == 0L) finishedAt = System.currentTimeMillis();
             return;
         }
         if (board.isStaleMate()) {
             gameOver = true;
             resultText = "Пат. Ничья";
             statusText = resultText;
+            if (finishedAt == 0L) finishedAt = System.currentTimeMillis();
             return;
         }
         if (board.isDraw()) {
             gameOver = true;
             resultText = "Ничья";
             statusText = resultText;
+            if (finishedAt == 0L) finishedAt = System.currentTimeMillis();
             return;
         }
 
@@ -518,6 +533,8 @@ final class GameController {
         for (int i = 0; i < count && !history.isEmpty(); i++) undoOne();
         gameOver = false;
         resultText = "";
+        finishedAt = 0L;
+        updatedAt = System.currentTimeMillis();
         selected = null;
         selectedMoves.clear();
         updateStatus();
@@ -549,6 +566,8 @@ final class GameController {
         gameOver = true;
         resultText = "Вы сдались";
         statusText = resultText;
+        updatedAt = System.currentTimeMillis();
+        finishedAt = updatedAt;
         notifyChanged();
     }
 
@@ -601,6 +620,160 @@ final class GameController {
         botGeneration++;
         final StockfishEngine current = engine;
         new Thread(current::close, "gambit-wear-close").start();
+    }
+
+    boolean hasMoves() {
+        return !history.isEmpty();
+    }
+
+    String getRecordId() {
+        return recordId;
+    }
+
+    long getUpdatedAt() {
+        return updatedAt;
+    }
+
+    JSONObject toSyncJson() {
+        JSONObject out = new JSONObject();
+        try {
+            out.put("id", recordId);
+            out.put("botId", bot.id);
+            out.put("botName", bot.name);
+            out.put("botRating", bot.isProcessor() ? processorRating : bot.rating);
+            out.put("botCountry", bot.country == null ? JSONObject.NULL : bot.country);
+            out.put("botAvatar", bot.avatar);
+            out.put("playerColor", playerSide == Side.WHITE ? "w" : "b");
+            out.put("status", gameOver ? "finished" : "open");
+            out.put("result", resultToken());
+            out.put("resultText", resultText);
+            out.put("reason", resultReason());
+            out.put("startedAt", startedAt);
+            out.put("updatedAt", updatedAt == 0L ? System.currentTimeMillis() : updatedAt);
+            out.put("finishedAt", finishedAt);
+            JSONArray moves = new JSONArray();
+            for (MoveRecord record : history) moves.put(record.move.toString());
+            out.put("moves", moves);
+        } catch (JSONException e) {
+            Log.w(TAG, "Could not serialize game for sync", e);
+        }
+        return out;
+    }
+
+    boolean importFromPhone(JSONObject state) {
+        if (state == null) return false;
+        JSONArray games = state.optJSONArray("games");
+        if (games == null) return false;
+        JSONObject record = null;
+        long best = -1L;
+        for (int i = 0; i < games.length(); i++) {
+            JSONObject candidate = games.optJSONObject(i);
+            if (candidate == null) continue;
+            if (!"open".equals(candidate.optString("status", "open"))) continue;
+            JSONArray moves = candidate.optJSONArray("moves");
+            if (moves == null || moves.length() == 0) continue;
+            long at = candidate.optLong("updatedAt", 0L);
+            if (record == null || at > best) {
+                record = candidate;
+                best = at;
+            }
+        }
+        if (record == null) return false;
+        JSONArray moves = record.optJSONArray("moves");
+        if (moves == null || moves.length() == 0) return false;
+        String remoteId = record.optString("id", "");
+        if (!gameOver && history.size() > 0) {
+            if (!recordId.equals(remoteId)) return false;
+            if (history.size() >= moves.length()) return false;
+        }
+
+        GameController.Bot nextBot = Bot.byId(record.optString("botId", bot.id));
+        int nextProcessor = processorRating;
+        if (nextBot.isProcessor()) {
+            nextProcessor = record.optInt("botRating", processorRating);
+            nextProcessor = Math.max(600, Math.min(2800, (nextProcessor / 100) * 100));
+        }
+        ColorChoice nextColor = "b".equals(record.optString("playerColor", "w"))
+                ? ColorChoice.BLACK : ColorChoice.WHITE;
+
+        cancelBot(false);
+        stopEngineInBackground();
+        resetState();
+        bot = nextBot;
+        processorRating = nextProcessor;
+        colorChoice = nextColor;
+        playerSide = colorChoice.side;
+        orientationWhite = playerSide == Side.WHITE;
+        settings.setBot(bot);
+        if (bot.isProcessor()) settings.setProcessorRating(processorRating);
+        settings.setColorChoice(colorChoice);
+
+        recordId = remoteId.isEmpty() ? "watch-" + System.currentTimeMillis() : remoteId;
+        startedAt = record.optLong("startedAt", System.currentTimeMillis());
+        updatedAt = record.optLong("updatedAt", System.currentTimeMillis());
+        finishedAt = 0L;
+
+        for (int i = 0; i < moves.length(); i++) {
+            String uci = moves.optString(i, "");
+            Move move = findMoveByUci(uci);
+            if (move == null) break;
+            Piece moving = board.getPiece(move.getFrom());
+            if (moving == Piece.NONE) break;
+            if (!board.doMove(move)) break;
+            Piece captured = Piece.NONE;
+            if (!board.getBackup().isEmpty()) {
+                MoveBackup backup = board.getBackup().getLast();
+                if (backup != null) captured = backup.getCapturedPiece();
+            }
+            if (captured != null && captured != Piece.NONE) {
+                if (moving.getPieceSide() == Side.WHITE) capturedByWhite.add(captured);
+                else capturedByBlack.add(captured);
+            }
+            history.addLast(new MoveRecord(move, captured, moving.getPieceSide()));
+            lastMove = move;
+        }
+        updateStatus();
+
+        if ("finished".equals(record.optString("status", "open"))) {
+            gameOver = true;
+            String remoteResult = record.optString("result", "*");
+            String remoteText = record.optString("resultText", "");
+            if (remoteText != null && !remoteText.isEmpty()
+                    && !remoteText.startsWith("Мат") && !remoteText.startsWith("Пат")) {
+                resultText = remoteText;
+            } else if (resultText == null || resultText.isEmpty()) {
+                if ("1-0".equals(remoteResult)) {
+                    resultText = playerSide == Side.WHITE ? "Победа" : "Вы проиграли";
+                } else if ("0-1".equals(remoteResult)) {
+                    resultText = playerSide == Side.BLACK ? "Победа" : "Вы проиграли";
+                } else {
+                    resultText = "Ничья";
+                }
+            }
+            statusText = resultText;
+            finishedAt = record.optLong("finishedAt", updatedAt);
+        }
+
+        notifyChanged();
+        if (!gameOver && board.getSideToMove() != playerSide) startBotIfNeeded();
+        return true;
+    }
+
+    private String resultToken() {
+        if (!gameOver) return "*";
+        if (resultText.contains("победили")) return playerSide == Side.WHITE ? "1-0" : "0-1";
+        if (resultText.contains("проиграли") || resultText.contains("сдались")) {
+            return playerSide == Side.WHITE ? "0-1" : "1-0";
+        }
+        return "1/2-1/2";
+    }
+
+    private String resultReason() {
+        if (!gameOver) return "";
+        if (resultText.startsWith("Мат")) return "checkmate";
+        if (resultText.startsWith("Пат") || resultText.contains("Ничья")) return "draw";
+        if (resultText.contains("сдались")) return "resign";
+        return "finished";
     }
 
     private void notifyChanged() {

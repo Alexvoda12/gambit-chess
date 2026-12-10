@@ -90,6 +90,9 @@ final class ChessView extends View {
     private Square promotionFrom;
     private Square promotionTo;
     private int lastPly;
+    private String syncLabel = "нет связи";
+    private boolean syncConnected;
+    private Runnable syncAction;
 
     private int cBg;
     private int cPanel;
@@ -187,6 +190,27 @@ final class ChessView extends View {
         }
         lastPly = ply;
         if (!game.isGameOver()) resultDismissed = false;
+        invalidate();
+    }
+
+    void setSyncAction(Runnable action) {
+        syncAction = action;
+    }
+
+    void setSyncStatus(String label, boolean connected) {
+        if (label == null || label.isEmpty()) return;
+        syncLabel = label;
+        syncConnected = connected;
+        invalidate();
+    }
+
+    void onRemoteState() {
+        boolean active = game.hasMoves() && !game.isGameOver();
+        gameStarted = active;
+        lastPly = game.getPlyCount();
+        applyTheme();
+        loadPieceBitmaps();
+        loadAvatarBitmaps();
         invalidate();
     }
 
@@ -832,9 +856,9 @@ final class ChessView extends View {
 
         float left = width * 0.10f;
         float right = width - left;
-        float top = unit * 0.205f;
-        float h = unit * 0.102f;
-        float gap = unit * 0.011f;
+        float top = unit * 0.180f;
+        float h = unit * 0.088f;
+        float gap = unit * 0.008f;
 
         drawSettingRow(canvas, left, right, top, h, "Тема",
                 settings.getTheme().label, () -> {
@@ -862,6 +886,12 @@ final class ChessView extends View {
         drawSettingRow(canvas, left, right, top + 4 * (h + gap), h, "Координаты",
                 onOff(settings.coordinatesEnabled()), () -> {
                     settings.setCoordinates(!settings.coordinatesEnabled());
+                    invalidate();
+                }, settingsHits);
+        drawSettingRow(canvas, left, right, top + 5 * (h + gap), h, "Синхронизация",
+                syncLabel, () -> {
+                    if (syncAction != null) syncAction.run();
+                    tapHaptic();
                     invalidate();
                 }, settingsHits);
 

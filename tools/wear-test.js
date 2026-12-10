@@ -20,6 +20,11 @@ function check(name, condition, extra) {
 }
 
 const gradle = read('wear/build.gradle');
+const phoneGradle = read('app/build.gradle');
+const syncBridge = read('app/src/main/java/com/gambit/chess/WearSync.java');
+const watchSync = read('wear/src/main/java/com/gambit/chess/wear/WearSyncClient.java');
+const phoneSync = read('app/src/main/assets/www/js/sync.js');
+const phoneApp = read('app/src/main/assets/www/js/app.js');
 const manifest = read('wear/src/main/AndroidManifest.xml');
 const view = read('wear/src/main/java/com/gambit/chess/wear/ChessView.java');
 const controller = read('wear/src/main/java/com/gambit/chess/wear/GameController.java');
@@ -32,9 +37,17 @@ const versionName = (gradle.match(/versionName\s+'([^']+)'/) || [])[1];
 const versionCode = (gradle.match(/versionCode\s+(\d+)/) || [])[1];
 
 check('wear module is included', read('settings.gradle').includes("include ':wear'"));
-check('wear package is com.gambit.chess.wear', gradle.includes("applicationId 'com.gambit.chess.wear'"));
-check('wear version is 0.3.0', versionName === '0.3.0', versionName);
-check('wear versionCode is 4', versionCode === '4', versionCode);
+check('wear package is com.gambit.chess', gradle.includes("applicationId 'com.gambit.chess'"));
+check('phone and watch share the Data Layer package', phoneGradle.includes("applicationId 'com.gambit.chess'") && gradle.includes("applicationId 'com.gambit.chess'"));
+check('wear version is 1.3.26', versionName === '1.3.26', versionName);
+check('wear versionCode is 71', versionCode === '71', versionCode);
+check('phone and watch use Google Play services Wearable', phoneGradle.includes('play-services-wearable') && gradle.includes('play-services-wearable'));
+check('phone publishes a gzipped full-state asset', syncBridge.includes('PHONE_PATH') && syncBridge.includes('GZIPOutputStream') && syncBridge.includes('Asset.createFromBytes'));
+check('watch publishes its game and settings as a data item', watchSync.includes('WATCH_PATH') && watchSync.includes('settings.toJson()') && watchSync.includes('game.toSyncJson()'));
+check('watch receives the phone asset and imports the game', watchSync.includes('GZIPInputStream') && watchSync.includes('importFromPhone'));
+check('watch exposes sync status and manual refresh', view.includes('"Синхронизация"') && view.includes('setSyncAction') && view.includes('setSyncStatus'));
+check('phone settings expose wear sync status', phoneApp.includes('Синхронизация с часами') && phoneApp.includes('data-wear-sync-status') && phoneApp.includes('wear-sync'));
+check('phone mirrors saves and merges watch games', phoneSync.includes('wearSyncPush') && phoneSync.includes('applyWatch') && phoneSync.includes('ratingForWatchGame'));
 check('wear minSdk is 30', /minSdk\s+30/.test(gradle));
 check('wear target/compile SDK is 34', /targetSdk\s+34/.test(gradle) && /compileSdk\s+34/.test(gradle));
 check('wear builds only watch ABIs', /abiFilters\s+'armeabi-v7a',\s*'x86_64'/.test(gradle));
