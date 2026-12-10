@@ -315,7 +315,7 @@
   - Подпись: `99c0560f25d7930fd5d2f5a56ed9a0ba89937f9c3c1473ea60832b7389ad5006`
 - APK часов: `dist/Gambit-chess-wear-1.3.26.apk`, versionCode 71, versionName 1.3.26,
   пакет `com.gambit.chess` (общий с телефоном для Wearable Data Layer).
-  - SHA-256: `4437628c916e3b408dcf23372aa36eb20a300459b715e1b2e3befc2fbab03325`
+  - SHA-256: `94c9da059941a5dac9435f4e68f01f9d5d0c82f6e308f333c53d9a40169bce82`
   - Подпись: `99c0560f25d7930fd5d2f5a56ed9a0ba89937f9c3c1473ea60832b7389ad5006`
 - На `R5CRA022DEN` ранее устанавливалась сборка versionCode 44; сборки 45–65 ждут
   повторного подключения adb для установки и проверки поворота/жестов/тем и новой карты уроков.

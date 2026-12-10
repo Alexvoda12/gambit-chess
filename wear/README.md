@@ -15,11 +15,11 @@ The watch app has a proper home shell instead of dropping straight onto a board:
 
 - **Home** — Gambit wordmark, selected opponent card, colour pills, a large
   **Играть / Продолжить** button, and shortcuts to **Боты** and **Настройки**.
-- **Bots** — the complete phone roster: all 16 human opponents from the main
-  app, grouped into **Новички / Средние / Профи**, plus the special
-  **Движок** opponent with an adjustable 600–2800 rating. Names, ratings,
-  portraits and styles match the phone game; the selected opponent is saved
-  and used for the next game.
+- **Bots** — the complete phone roster in one scrollable list. The adjustable
+  **Движок** is always first, followed by all 16 human opponents from weakest
+  to strongest. Swipe the list to scroll; the engine has inline − / + controls
+  for its 600–2800 rating. Names, ratings, portraits and styles match the phone
+  game; the selected opponent is saved and used for the next game.
 - **Settings** — theme (Gambit / Ночь / Классика), piece set (Ночь / Классика /
   День), legal-move hints, vibration, board coordinates, a sync status/refresh
   row, and a look reset.

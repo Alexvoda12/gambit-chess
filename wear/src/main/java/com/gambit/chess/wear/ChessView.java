@@ -81,7 +81,11 @@ final class ChessView extends View {
 
     private Screen screen = Screen.HOME;
     private Screen returnScreen = Screen.HOME;
-    private int botTier;
+    private float botsScroll;
+    private float botsMaxScroll;
+    private float botsDownY;
+    private float botsDownScroll;
+    private boolean botsDragging;
     private boolean gameStarted;
     private boolean ambient;
     private boolean menuOpen;
@@ -604,196 +608,178 @@ final class ChessView extends View {
 
     private void drawBots(Canvas canvas) {
         drawScreenHeader(canvas, "Боты", "Выбери соперника");
-        drawBotTabs(canvas);
-
-        if (botTier == 3) {
-            drawProcessorCard(canvas);
-        } else {
-            drawBotGrid(canvas);
-        }
-
+        drawBotList(canvas);
         drawDoneButton(canvas, "Готово", () -> {
             screen = returnScreen;
             invalidate();
         }, botHits);
     }
 
-    private void drawBotTabs(Canvas canvas) {
-        String[] labels = {"Новички", "Средние", "Профи", "Движок"};
-        float gap = unit * 0.008f;
-        float left = width * 0.12f;
-        float right = width * 0.88f;
-        float tabW = (right - left - gap * 3f) / 4f;
-        float top = unit * 0.185f;
-        float h = unit * 0.066f;
-        for (int i = 0; i < labels.length; i++) {
-            RectF tab = new RectF(left + i * (tabW + gap), top,
-                    left + i * (tabW + gap) + tabW, top + h);
-            boolean active = botTier == i;
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(active ? cAccent : cPanel);
-            canvas.drawRoundRect(tab, h / 2f, h / 2f, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(1f);
-            paint.setColor(active ? cAccent : cEdge);
-            canvas.drawRoundRect(tab, h / 2f, h / 2f, paint);
-            text.setTextSize(Math.max(9f, unit * 0.021f));
-            text.setColor(active ? COLOR_BUTTON_TEXT : cMuted);
-            canvas.drawText(labels[i], tab.centerX(),
-                    tab.centerY() + text.getTextSize() * 0.34f, text);
-            final int tier = i;
-            botHits.add(new Hit(tab, () -> {
-                botTier = tier;
-                tapHaptic();
-                invalidate();
-            }));
-        }
-    }
-
-    private void drawBotGrid(Canvas canvas) {
-        List<GameController.Bot> list = new ArrayList<>();
+    private void drawBotList(Canvas canvas) {
+        float left = width * 0.115f;
+        float right = width * 0.885f;
+        float viewportTop = unit * 0.205f;
+        float viewportBottom = unit * 0.750f;
+        float viewportH = viewportBottom - viewportTop;
+        float gap = unit * 0.010f;
+        float engineH = unit * 0.134f;
+        float rowH = unit * 0.108f;
+        int humans = 0;
         for (GameController.Bot bot : GameController.Bot.values()) {
-            if (bot.tier == botTier) list.add(bot);
+            if (!bot.isProcessor()) humans++;
         }
+        float total = engineH + gap;
+        if (humans > 0) total += humans * rowH + (humans - 1) * gap;
+        botsMaxScroll = Math.max(0f, total - viewportH);
+        botsScroll = Math.max(0f, Math.min(botsMaxScroll, botsScroll));
 
-        float gap = unit * 0.014f;
-        float tileW = unit * 0.35f;
-        float tileH = unit * 0.16f;
-        float left = width / 2f - tileW - gap / 2f;
-        float top = unit * 0.265f;
-        for (int i = 0; i < list.size(); i++) {
-            GameController.Bot bot = list.get(i);
-            int col = i % 2;
-            int row = i / 2;
-            RectF tile = new RectF(left + col * (tileW + gap),
-                    top + row * (tileH + gap),
-                    left + col * (tileW + gap) + tileW,
-                    top + row * (tileH + gap) + tileH);
-            boolean selected = game.getBot() == bot;
+        canvas.save();
+        canvas.clipRect(left, viewportTop, right, viewportBottom);
+        float y = viewportTop - botsScroll;
+        drawEngineRow(canvas, left, right, y, engineH, viewportTop, viewportBottom);
+        y += engineH + gap;
+        for (GameController.Bot bot : GameController.Bot.values()) {
+            if (bot.isProcessor()) continue;
+            drawBotRow(canvas, bot, left, right, y, rowH, viewportTop, viewportBottom);
+            y += rowH + gap;
+        }
+        canvas.restore();
+
+        if (botsMaxScroll > 0f) {
+            float trackW = Math.max(2f, unit * 0.007f);
+            float trackX = right + unit * 0.018f;
+            float thumbH = Math.max(unit * 0.055f, viewportH * viewportH / total);
+            float thumbTop = viewportTop + (viewportH - thumbH) * (botsScroll / botsMaxScroll);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(selected ? withAlpha(cAccent, 0x1E) : cPanel);
-            canvas.drawRoundRect(tile, unit * 0.03f, unit * 0.03f, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(selected ? 1.8f : 1.1f);
-            paint.setColor(selected ? cAccent : cEdge);
-            canvas.drawRoundRect(tile, unit * 0.03f, unit * 0.03f, paint);
-
-            float avatarCx = tile.left + unit * 0.055f;
-            float avatarCy = tile.centerY();
-            float avatarSize = unit * 0.075f;
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(withAlpha(cAccent, selected ? 0x30 : 0x16));
-            canvas.drawCircle(avatarCx, avatarCy, avatarSize * 0.56f, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(1f);
-            paint.setColor(withAlpha(cAccent, selected ? 0xCC : 0x66));
-            canvas.drawCircle(avatarCx, avatarCy, avatarSize * 0.56f, paint);
-            drawBotAvatar(canvas, bot, avatarCx, avatarCy, avatarSize);
-
-            text.setTextAlign(Paint.Align.LEFT);
-            text.setTextSize(Math.max(12f, unit * 0.028f));
-            text.setColor(cText);
-            canvas.drawText(bot.name, tile.left + unit * 0.105f,
-                    tile.centerY() - unit * 0.004f, text);
-            text.setTextSize(Math.max(9f, unit * 0.020f));
-            text.setColor(cMuted);
-            canvas.drawText(String.valueOf(bot.rating),
-                    tile.left + unit * 0.105f, tile.centerY() + unit * 0.027f, text);
-            text.setTextAlign(Paint.Align.CENTER);
-
-            if (selected) {
-                paint.setStyle(Paint.Style.FILL);
-                paint.setColor(cAccent);
-                canvas.drawCircle(tile.right - unit * 0.027f, tile.top + unit * 0.027f,
-                        unit * 0.012f, paint);
-            }
-            botHits.add(new Hit(tile, () -> {
-                game.setBot(bot);
-                tapHaptic();
-                invalidate();
-            }));
+            paint.setColor(withAlpha(cMuted, 0x45));
+            canvas.drawRoundRect(new RectF(trackX - trackW / 2f, viewportTop,
+                    trackX + trackW / 2f, viewportBottom), trackW / 2f, trackW / 2f, paint);
+            paint.setColor(withAlpha(cAccent, 0xB0));
+            canvas.drawRoundRect(new RectF(trackX - trackW / 2f, thumbTop,
+                    trackX + trackW / 2f, thumbTop + thumbH), trackW / 2f, trackW / 2f, paint);
         }
     }
 
-    private void drawProcessorCard(Canvas canvas) {
+    private void drawEngineRow(Canvas canvas, float left, float right, float top,
+                               float h, float viewportTop, float viewportBottom) {
         GameController.Bot processor = GameController.Bot.PROCESSOR;
         boolean selected = game.getBot() == processor;
-        float left = width * 0.10f;
-        float right = width - left;
-        float top = unit * 0.255f;
-        float h = unit * 0.40f;
-        RectF card = new RectF(left, top, right, top + h);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(selected ? withAlpha(cAccent, 0x1E) : cPanel);
-        canvas.drawRoundRect(card, unit * 0.04f, unit * 0.04f, paint);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(selected ? 2f : 1.2f);
-        paint.setColor(selected ? cAccent : cEdge);
-        canvas.drawRoundRect(card, unit * 0.04f, unit * 0.04f, paint);
+        float cy = top + h / 2f;
+        RectF row = new RectF(left, top, right, top + h);
+        drawBotRowBackground(canvas, row, selected);
 
-        float avatarCx = card.left + unit * 0.13f;
-        float avatarCy = card.top + unit * 0.13f;
-        float avatarSize = unit * 0.14f;
+        float avatarCx = left + unit * 0.055f;
+        float avatarSize = unit * 0.075f;
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(withAlpha(cAccent, 0x20));
-        canvas.drawCircle(avatarCx, avatarCy, avatarSize * 0.55f, paint);
+        paint.setColor(withAlpha(cAccent, selected ? 0x30 : 0x16));
+        canvas.drawCircle(avatarCx, cy, avatarSize * 0.56f, paint);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(1.2f);
-        paint.setColor(cAccent);
-        canvas.drawCircle(avatarCx, avatarCy, avatarSize * 0.55f, paint);
-        drawEngineAvatar(canvas, avatarCx, avatarCy, avatarSize * 0.75f);
+        paint.setStrokeWidth(1f);
+        paint.setColor(withAlpha(cAccent, selected ? 0xCC : 0x66));
+        canvas.drawCircle(avatarCx, cy, avatarSize * 0.56f, paint);
+        drawBotAvatar(canvas, processor, avatarCx, cy, avatarSize);
 
         text.setTextAlign(Paint.Align.LEFT);
-        text.setTextSize(Math.max(17f, unit * 0.038f));
+        text.setTextSize(Math.max(14f, unit * 0.030f));
         text.setColor(cText);
-        canvas.drawText(processor.name, card.left + unit * 0.25f,
-                card.top + unit * 0.105f, text);
-        text.setTextSize(Math.max(10f, unit * 0.022f));
-        text.setColor(cMuted);
-        canvas.drawText("Настраиваемая сложность", card.left + unit * 0.25f,
-                card.top + unit * 0.14f, text);
-        text.setTextSize(Math.max(18f, unit * 0.040f));
+        canvas.drawText(processor.name, left + unit * 0.105f, cy - unit * 0.011f, text);
+        text.setTextSize(Math.max(9f, unit * 0.019f));
         text.setColor(cAccent);
-        canvas.drawText(String.valueOf(game.getProcessorRating()), card.left + unit * 0.25f,
-                card.top + unit * 0.20f, text);
+        canvas.drawText("Сложность " + game.getProcessorRating(),
+                left + unit * 0.105f, cy + unit * 0.031f, text);
         text.setTextAlign(Paint.Align.CENTER);
 
-        text.setTextSize(Math.max(10f, unit * 0.021f));
-        text.setColor(cMuted);
-        canvas.drawText("Сложность", card.centerX(), card.top + unit * 0.275f, text);
-        float radius = unit * 0.042f;
-        float gap = unit * 0.030f;
-        float buttonCy = card.top + unit * 0.335f;
-        RectF minus = new RectF(card.centerX() - gap - radius * 2f, buttonCy - radius,
-                card.centerX() - gap, buttonCy + radius);
-        RectF plus = new RectF(card.centerX() + gap, buttonCy - radius,
-                card.centerX() + gap + radius * 2f, buttonCy + radius);
+        float radius = unit * 0.023f;
+        float controlGap = unit * 0.014f;
+        float plusRight = right - unit * 0.030f;
+        RectF plus = new RectF(plusRight - radius * 2f, cy - radius,
+                plusRight, cy + radius);
+        RectF minus = new RectF(plus.left - controlGap - radius * 2f, cy - radius,
+                plus.left - controlGap, cy + radius);
         drawRoundButton(canvas, minus, "−");
         drawRoundButton(canvas, plus, "+");
-        botHits.add(new Hit(minus, () -> {
+        addClippedHit(minus, viewportTop, viewportBottom, () -> {
             game.setBot(processor);
             game.setProcessorRating(game.getProcessorRating() - 100);
             tapHaptic();
             invalidate();
-        }));
-        botHits.add(new Hit(plus, () -> {
+        });
+        addClippedHit(plus, viewportTop, viewportBottom, () -> {
             game.setBot(processor);
             game.setProcessorRating(game.getProcessorRating() + 100);
             tapHaptic();
             invalidate();
-        }));
-        botHits.add(new Hit(card, () -> {
+        });
+        addClippedHit(row, viewportTop, viewportBottom, () -> {
             game.setBot(processor);
             tapHaptic();
             invalidate();
-        }));
+        });
+    }
+
+    private void drawBotRow(Canvas canvas, GameController.Bot bot, float left, float right,
+                            float top, float h, float viewportTop, float viewportBottom) {
+        boolean selected = game.getBot() == bot;
+        float cy = top + h / 2f;
+        RectF row = new RectF(left, top, right, top + h);
+        drawBotRowBackground(canvas, row, selected);
+
+        float avatarCx = left + unit * 0.055f;
+        float avatarSize = unit * 0.070f;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(withAlpha(cAccent, selected ? 0x30 : 0x16));
+        canvas.drawCircle(avatarCx, cy, avatarSize * 0.56f, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(1f);
+        paint.setColor(withAlpha(cAccent, selected ? 0xCC : 0x66));
+        canvas.drawCircle(avatarCx, cy, avatarSize * 0.56f, paint);
+        drawBotAvatar(canvas, bot, avatarCx, cy, avatarSize);
+
+        text.setTextAlign(Paint.Align.LEFT);
+        text.setTextSize(Math.max(12f, unit * 0.028f));
+        text.setColor(cText);
+        canvas.drawText(bot.name, left + unit * 0.105f, cy - unit * 0.006f, text);
+        text.setTextSize(Math.max(9f, unit * 0.020f));
+        text.setColor(cMuted);
+        canvas.drawText(String.valueOf(bot.rating), left + unit * 0.105f,
+                cy + unit * 0.029f, text);
+        text.setTextAlign(Paint.Align.CENTER);
+
+        if (selected) {
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(cAccent);
+            canvas.drawCircle(right - unit * 0.028f, top + h / 2f,
+                    unit * 0.012f, paint);
+        }
+        addClippedHit(row, viewportTop, viewportBottom, () -> {
+            game.setBot(bot);
+            tapHaptic();
+            invalidate();
+        });
+    }
+
+    private void drawBotRowBackground(Canvas canvas, RectF row, boolean selected) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(selected ? withAlpha(cAccent, 0x1E) : cPanel);
+        canvas.drawRoundRect(row, unit * 0.028f, unit * 0.028f, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(selected ? 1.8f : 1.1f);
+        paint.setColor(selected ? cAccent : cEdge);
+        canvas.drawRoundRect(row, unit * 0.028f, unit * 0.028f, paint);
+    }
+
+    private void addClippedHit(RectF rect, float top, float bottom, Runnable action) {
+        float hitTop = Math.max(rect.top, top);
+        float hitBottom = Math.min(rect.bottom, bottom);
+        if (hitBottom <= hitTop) return;
+        botHits.add(new Hit(new RectF(rect.left, hitTop, rect.right, hitBottom), action));
     }
 
     private void drawRoundButton(Canvas canvas, RectF rect, String label) {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(cAccent);
         canvas.drawCircle(rect.centerX(), rect.centerY(), rect.width() / 2f, paint);
-        text.setTextSize(Math.max(18f, unit * 0.040f));
+        text.setTextSize(Math.max(17f, unit * 0.038f));
         text.setColor(COLOR_BUTTON_TEXT);
         canvas.drawText(label, rect.centerX(),
                 rect.centerY() + text.getTextSize() * 0.34f, text);
@@ -1581,7 +1567,8 @@ final class ChessView extends View {
 
     private void openBots(Screen from) {
         returnScreen = from;
-        botTier = game.getBot().tier;
+        botsScroll = 0f;
+        botsDragging = false;
         screen = Screen.BOTS;
         menuOpen = false;
         invalidate();
@@ -1608,18 +1595,47 @@ final class ChessView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (event.getAction() != MotionEvent.ACTION_UP) return true;
+        int action = event.getActionMasked();
         float x = event.getX();
         float y = event.getY();
 
         if (ambient) return true;
 
+        if (screen == Screen.BOTS) {
+            if (action == MotionEvent.ACTION_DOWN) {
+                botsDownY = y;
+                botsDownScroll = botsScroll;
+                botsDragging = false;
+                return true;
+            }
+            if (action == MotionEvent.ACTION_MOVE) {
+                float dy = botsDownY - y;
+                if (Math.abs(dy) > unit * 0.012f) {
+                    botsDragging = true;
+                    botsScroll = Math.max(0f,
+                            Math.min(botsMaxScroll, botsDownScroll + dy));
+                    invalidate();
+                }
+                return true;
+            }
+            if (action == MotionEvent.ACTION_CANCEL) {
+                botsDragging = false;
+                return true;
+            }
+            if (action != MotionEvent.ACTION_UP) return true;
+            if (botsDragging) {
+                botsDragging = false;
+                return true;
+            }
+            runHit(botHits, x, y);
+            return true;
+        }
+
+        if (action != MotionEvent.ACTION_UP) return true;
+
         switch (screen) {
             case HOME:
                 runHit(homeHits, x, y);
-                return true;
-            case BOTS:
-                runHit(botHits, x, y);
                 return true;
             case SETTINGS:
                 runHit(settingsHits, x, y);

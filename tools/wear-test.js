@@ -101,8 +101,15 @@ check('home hides colour choice while a game is active', view.includes('Парт
 
 check('bot selection is a dedicated screen', view.includes('private void drawBots(')
   && view.includes('drawBotAvatar') && view.includes('game.setBot(bot)')
-  && view.includes('"Выбери соперника"') && view.includes('drawBotTabs')
-  && view.includes('drawProcessorCard'));
+  && view.includes('"Выбери соперника"') && view.includes('drawBotList'));
+check('bots are one scrollable list with the engine first',
+  view.includes('drawEngineRow(canvas') && view.includes('botsScroll')
+  && view.includes('MotionEvent.ACTION_MOVE')
+  && !view.includes('drawBotTabs') && !view.includes('drawBotGrid'));
+check('engine keeps inline rating controls', view.includes('drawRoundButton(canvas, minus')
+  && view.includes('drawRoundButton(canvas, plus')
+  && view.includes('game.setProcessorRating(game.getProcessorRating() - 100)')
+  && view.includes('game.setProcessorRating(game.getProcessorRating() + 100)'));
 for (const name of ['Тим', 'Мэри', 'Марк', 'Борис', 'София', 'Аиша', 'Елена',
   'Дэниел', 'Рафаэль', 'Анна', 'Зоя', 'Оскар', 'Мия', 'Клара', 'Джей',
   'Александр', 'Движок']) {

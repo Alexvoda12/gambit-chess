@@ -239,11 +239,10 @@ adb install -r wear/build/outputs/apk/release/wear-release.apk
 
 The watch build now has a normal app shell: a **Home** screen with the
 selected opponent, colour and a large **Играть / Продолжить** button; a
-dedicated **Bots** screen with the full phone roster — all 16 human opponents
-grouped into **Новички / Средние / Профи**, plus the adjustable **Движок** —
-and a **Settings** screen with Gambit / Ночь / Классика themes, three piece
-sets, move hints, vibration and board coordinates. Choices persist between
-launches.
+dedicated **Bots** screen with one scrollable list — the adjustable **Движок**
+first, then all 16 human opponents from weakest to strongest — and a
+**Settings** screen with Gambit / Ночь / Классика themes, three piece sets,
+move hints, vibration and board coordinates. Choices persist between launches.
 
 Controls: tap a piece, then tap a destination. Selecting a piece zooms to a
 4×4 window with large legal-move dots; bishops, rooks, queens and long pawn
