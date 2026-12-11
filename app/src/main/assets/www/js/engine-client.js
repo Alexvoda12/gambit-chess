@@ -24,7 +24,69 @@
   const idle = [];
   const workers = new Set();
   const queue = [];
+  const nativeJobs = new Map();
   let seq = 0;
+
+  function nativeAvailable() {
+    try {
+      return !!(global.GambitNative && global.GambitNative.botAvailable
+        && global.GambitNative.botAvailable());
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // Same strength curve as the watch: depth 2-14, 120-1880 ms. The APK runs
+  // this on native Stockfish; the browser fallback keeps the JavaScript levels.
+  function nativeStrength(rating) {
+    const r = Math.max(600, Math.min(2800, Number(rating) || 1200));
+    return {
+      depth: Math.max(2, Math.min(14, 2 + Math.floor((r - 600) / 170))),
+      movetime: Math.max(120, Math.min(1900,
+        120 + Math.floor((r - 600) * 8 / 10)))
+    };
+  }
+
+  function uciResult(uci, depth) {
+    const move = String(uci || '').toLowerCase();
+    if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move)) return null;
+    return {
+      ok: true,
+      uci: move,
+      from: move.slice(0, 2),
+      to: move.slice(2, 4),
+      promotion: move.length > 4 ? move.slice(4) : '',
+      score: 0,
+      depth: Number(depth) || 0
+    };
+  }
+
+  function onNativeEvent(raw) {
+    let message;
+    try {
+      message = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    } catch (e) {
+      return;
+    }
+    if (!message || !message.requestId) return;
+    const job = nativeJobs.get(message.requestId);
+    if (!job) return;
+    const event = message.event;
+    const payload = message.payload || {};
+    if (event === 'position') {
+      nativeJobs.delete(message.requestId);
+      const result = uciResult(payload.bestMove, payload.depth || job.depth);
+      if (result) settle(job, true, result);
+      else settle(job, false, new Error('Stockfish returned no move'));
+    } else if (event === 'error') {
+      nativeJobs.delete(message.requestId);
+      settle(job, false, new Error(
+        typeof payload === 'string' ? payload : (payload.message || 'Stockfish error')));
+    } else if (event === 'done' && !job.settled) {
+      nativeJobs.delete(message.requestId);
+      settle(job, false, new Error('Stockfish returned no move'));
+    }
+  }
 
   function cancelledError() {
     const err = new Error('cancelled');
@@ -129,6 +191,10 @@
     job.cancelled = true;
     const i = queue.indexOf(job);
     if (i >= 0) queue.splice(i, 1);
+    if (job.native) {
+      nativeJobs.delete(job.requestId);
+      try { global.GambitNative.botSearchCancel(job.requestId); } catch (e) {}
+    }
     // A running search cannot be interrupted, so drop its worker and let the
     // next job start a fresh one.
     if (job.worker) {
@@ -138,6 +204,30 @@
     }
     settle(job, false, cancelledError());
     pump();
+  }
+
+  function startNative(job) {
+    nativeJobs.set(job.requestId, job);
+    try {
+      global.GambitNative.botSearchStart(JSON.stringify({
+        requestId: job.requestId,
+        fen: job.fen,
+        depth: job.depth,
+        movetime: job.movetime
+      }));
+    } catch (e) {
+      nativeJobs.delete(job.requestId);
+      fallbackSearch(job);
+    }
+  }
+
+  function fallbackSearch(job) {
+    job.native = false;
+    if (typeof Worker === 'undefined') runInline(job);
+    else {
+      queue.push(job);
+      pump();
+    }
   }
 
   // Synchronous fallback for environments without Web Workers. The move is
@@ -180,12 +270,22 @@
 
   function search(fen, rating, options) {
     const opts = options || {};
+    const native = !!opts.native && nativeAvailable();
+    const strength = nativeStrength(rating);
+    const clockCap = Math.max(0, Number(opts.clockCap) || 0);
+    const requestedTime = Math.max(50, Number(opts.time) || 500);
     const job = {
       id: ++seq,
+      requestId: 'bot-' + seq + '-' + Date.now(),
       fen: String(fen),
       rating: Number(rating) || 1200,
-      time: Math.max(50, Number(opts.time) || 500),
+      time: requestedTime,
+      clockCap,
+      depth: strength.depth,
+      movetime: Math.min(strength.movetime,
+        clockCap > 0 ? clockCap : strength.movetime),
       deterministic: !!opts.deterministic,
+      native,
       cancelled: false,
       settled: false,
       worker: null,
@@ -196,7 +296,9 @@
       job.resolve = resolve;
       job.reject = reject;
     });
-    if (typeof Worker === 'undefined') {
+    if (native) {
+      startNative(job);
+    } else if (typeof Worker === 'undefined') {
       runInline(job);
     } else {
       queue.push(job);
@@ -206,6 +308,10 @@
     // engine-worker.js) must not leave a game stuck forever.
     job.timer = setTimeout(() => {
       if (job.settled) return;
+      if (job.native) {
+        nativeJobs.delete(job.requestId);
+        try { global.GambitNative.botSearchCancel(job.requestId); } catch (e) {}
+      }
       if (job.worker) {
         const worker = job.worker;
         job.worker = null;
@@ -222,7 +328,7 @@
     };
   }
 
-  const api = { search };
+  const api = { search, onNativeEvent, nativeStrength };
   global.GambitEngine = api;
   if (global.App) global.App.engineSearch = search;
 })(typeof window !== 'undefined' ? window : globalThis);

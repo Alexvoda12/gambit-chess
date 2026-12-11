@@ -138,7 +138,7 @@ Layer bridge. The normal phone suite remains available through
 
 ## Version
 
-Current watch build: **1.3.26** (`versionCode 71`), package
+Current watch build: **1.3.27** (`versionCode 72`), package
 `com.gambit.chess`. The watch and phone intentionally share a package and the
 Gambit signer so Google Play services can sync them. Installing this build
 alongside the old `com.gambit.chess.wear` app creates a second watch app; remove

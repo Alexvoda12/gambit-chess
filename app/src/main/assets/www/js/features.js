@@ -1392,8 +1392,11 @@
       const fen = this.game.fen();
       const rating = this.bot.rating;
       const level = C.levelForRating ? C.levelForRating(rating) : (C.LEVELS[rating] || C.LEVELS[1200]);
-      let think = level.time;
-      if (this.clocks && this.clockStarted) think = Math.min(think, Math.max(120, this.clocks[this.game.turn()] - 180));
+      let clockCap = 0;
+      if (this.clocks && this.clockStarted) {
+        clockCap = Math.max(120, this.clocks[this.game.turn()] - 180);
+      }
+      const think = clockCap > 0 ? Math.min(level.time, clockCap) : level.time;
       this.botTimer = setTimeout(() => {
         this.botTimer = 0;
         if (token !== this.token || this.over || !this.active || this.paused || this.pauseDepth > 0) return;
@@ -1403,7 +1406,11 @@
           this.renderStatus();
           return;
         }
-        const job = this.engineJob(fen, rating, { time: think });
+        const job = this.engineJob(fen, rating, {
+          time: think,
+          native: true,
+          clockCap
+        });
         this.botSearch = job;
         const finish = (result) => {
           if (this.botSearch === job) this.botSearch = null;
@@ -1420,10 +1427,10 @@
           }
           this.makeMove(result.uci);
         };
-        // A rejected search (engine error, or a cancelled worker) still has to
+        // A rejected search (engine error, or a cancelled search) still has to
         // release the board, otherwise the bot's turn never ends.
         job.promise.then(finish, () => finish(null));
-      }, 280 + Math.floor(Math.random() * 220));
+      }, 0);
     }
 
     undo() {

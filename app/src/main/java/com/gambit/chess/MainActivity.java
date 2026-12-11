@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private StockfishEngine stockfish;
+    private StockfishEngine botStockfish;
     private WearSync wearSync;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -100,6 +101,9 @@ public class MainActivity extends Activity {
         settings.setSaveFormData(false);
 
         stockfish = new StockfishEngine(new File(getApplicationInfo().nativeLibraryDir, "libstockfish.so"));
+        // Bot replies get their own process so review analysis can never cancel
+        // a move that is already being calculated.
+        botStockfish = new StockfishEngine(new File(getApplicationInfo().nativeLibraryDir, "libstockfish.so"));
         GambitNotifications.ensureChannel(this);
         wearSync = new WearSync(this, new WearSync.Listener() {
             @Override
@@ -225,6 +229,7 @@ public class MainActivity extends Activity {
     private class NativeBridge {
         private volatile String activeReviewRequestId = "";
         private volatile String activeBenchmarkRequestId = "";
+        private volatile String activeBotRequestId = "";
 
         @JavascriptInterface
         public void wearSyncStart() {
@@ -468,6 +473,104 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean botAvailable() {
+            return botStockfish != null && botStockfish.isAvailable();
+        }
+
+        @JavascriptInterface
+        public void botSearchStart(final String requestJson) {
+            if (botStockfish == null || !botStockfish.isAvailable()) {
+                emitBot("error", "", "Stockfish не найден для этой архитектуры");
+                return;
+            }
+            final String requestId;
+            final String fen;
+            final int depth;
+            final int movetime;
+            try {
+                JSONObject request = new JSONObject(requestJson == null ? "{}" : requestJson);
+                requestId = request.optString("requestId", "");
+                fen = request.optString("fen", "");
+                depth = request.optInt("depth", 12);
+                movetime = request.optInt("movetime", 900);
+                if (requestId.isEmpty() || fen.isEmpty()) {
+                    emitBot("error", requestId, "Некорректный запрос хода");
+                    return;
+                }
+            } catch (JSONException e) {
+                emitBot("error", "", "Некорректный запрос хода");
+                return;
+            }
+
+            activeBotRequestId = requestId;
+            JSONArray positions = new JSONArray();
+            JSONObject position = new JSONObject();
+            try {
+                position.put("ply", 0);
+                position.put("fen", fen);
+                positions.put(position);
+            } catch (JSONException e) {
+                emitBot("error", requestId, "Некорректная позиция");
+                return;
+            }
+
+            botStockfish.analyze(positions, depth, movetime, 1, new StockfishEngine.Listener() {
+                @Override
+                public void onProgress(int done, int total, String bestMove, int currentDepth,
+                                       int targetDepth, String scoreType, int score) {
+                    // The UI only needs the final move; avoid a JS bridge call
+                    // every 500 ms while the bot is thinking.
+                }
+
+                @Override
+                public void onPosition(JSONObject result) {
+                    emitBot("position", requestId, result);
+                }
+
+                @Override
+                public void onDone(boolean cancelled) {
+                    try {
+                        JSONObject payload = new JSONObject();
+                        payload.put("cancelled", cancelled);
+                        emitBot("done", requestId, payload);
+                    } catch (JSONException ignored) {
+                    }
+                    if (requestId.equals(activeBotRequestId)) activeBotRequestId = "";
+                }
+
+                @Override
+                public void onError(String message) {
+                    emitBot("error", requestId,
+                            message == null ? "Ошибка движка" : message);
+                    if (requestId.equals(activeBotRequestId)) activeBotRequestId = "";
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void botSearchCancel(final String requestId) {
+            if (botStockfish != null && requestId != null
+                    && requestId.equals(activeBotRequestId)) {
+                botStockfish.cancel();
+            }
+        }
+
+        private void emitBot(String event, String requestId, Object payload) {
+            try {
+                JSONObject message = new JSONObject();
+                message.put("event", event);
+                message.put("requestId", requestId == null ? "" : requestId);
+                message.put("payload", payload == null ? JSONObject.NULL : payload);
+                final String js = "(function(){try{if(window.GambitEngine&&GambitEngine.onNativeEvent){"
+                        + "GambitEngine.onNativeEvent(" + JSONObject.quote(message.toString()) + ");"
+                        + "}}catch(e){}})();";
+                runJs(js);
+            } catch (JSONException e) {
+                Log.w(TAG, "bot event failed", e);
+            }
+        }
+
+        @JavascriptInterface
         public void analysisShutdown() {
             if (stockfish != null) stockfish.close();
         }
@@ -697,6 +800,10 @@ public class MainActivity extends Activity {
         if (stockfish != null) {
             stockfish.close();
             stockfish = null;
+        }
+        if (botStockfish != null) {
+            botStockfish.close();
+            botStockfish = null;
         }
         if (webView != null) {
             webView.removeJavascriptInterface("GambitNative");

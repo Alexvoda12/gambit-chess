@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.3.26-81b64c?style=flat-square" alt="Version 1.3.26">
-  <img src="https://img.shields.io/badge/versionCode-71-4aa8df?style=flat-square" alt="versionCode 71">
-  <img src="https://img.shields.io/badge/Wear%20OS-1.3.26-4285f4?style=flat-square" alt="Wear OS 1.3.26">
+  <img src="https://img.shields.io/badge/version-1.3.27-81b64c?style=flat-square" alt="Version 1.3.27">
+  <img src="https://img.shields.io/badge/versionCode-72-4aa8df?style=flat-square" alt="versionCode 72">
+  <img src="https://img.shields.io/badge/Wear%20OS-1.3.27-4285f4?style=flat-square" alt="Wear OS 1.3.27">
   <img src="https://img.shields.io/badge/Android-6.0%2B-3ddc84?style=flat-square" alt="Android 6.0+">
   <img src="https://img.shields.io/badge/play-offline-ff6b6b?style=flat-square" alt="Offline">
 </p>
@@ -107,9 +107,10 @@ board-left / panel-right.
   best-move arrows, an evaluation graph and key moments. Finished games are reviewed
   automatically when opened.
 - **Country picker**: 197 countries and territories with searchable names and flags.
-- **Responsive engine**: bot replies, analysis arrows and browser review run in Web
-  Workers, so the menu, pause and navigation stay instant even while the 2800 bot
-  spends its full 2.2 s thinking.
+- **Responsive engine**: in the Android APK bot replies run on native Stockfish with
+  the same depth/time curve as the watch (up to depth 14 and 1.88 s); the browser
+  keeps the JavaScript engine. Analysis arrows and browser review still run in Web
+  Workers, so the menu, pause and navigation stay instant while the bot thinks.
 - **Board themes**: green, wood, blue, lavender, night, maple, plus a dark board
   (`#131f24` / `#23353b`) and a light board (`#ffffff` / `#f2f4f5`). The two new
   boards swap the classic yellow last-move/hint tint for a cool blue accent so it
@@ -147,9 +148,10 @@ Any static server works, for example:
 npx serve app/src/main/assets/www
 ```
 
-> In a browser the native Stockfish bridge is not available, so game review falls
-> back to the bundled JavaScript engine. On Android the app uses the native
-> `libstockfish.so` engine.
+> In a browser the native Stockfish bridge is not available, so bot replies and
+> game review fall back to the bundled JavaScript engine. On Android both use the
+> native `libstockfish.so` engine; bot searches get their own Stockfish process so
+> review analysis cannot cancel a move.
 
 ---
 
@@ -331,9 +333,9 @@ gambit-chess/
 
 ## Version
 
-Current phone release: **1.3.26** (`versionCode 71`), package `com.gambit.chess`.
+Current phone release: **1.3.27** (`versionCode 72`), package `com.gambit.chess`.
 
-Current watch release: **1.3.26** (`versionCode 71`), package `com.gambit.chess`.
+Current watch release: **1.3.27** (`versionCode 72`), package `com.gambit.chess`.
 The watch and phone intentionally share a package so the Wearable Data Layer
 can sync them; the old `com.gambit.chess.wear` package is retired.
 

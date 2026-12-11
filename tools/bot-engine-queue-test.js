@@ -129,6 +129,36 @@ function makeBot() {
   check('failed search falls back to a legal move', third.made.length === 1, third.made);
   check('fallback move is legal', third.made.length === 1 && !!new C.Chess(FEN_AFTER_E4).move(third.made[0]), third.made);
 
+  // 4. On Android the bot uses native Stockfish and the same strength curve as
+  //    the watch. There must be no artificial 280-500 ms pause before it starts.
+  const nativeCalls = [];
+  global.GambitNative = {
+    botAvailable: () => true,
+    botSearchStart: (json) => nativeCalls.push(JSON.parse(json)),
+    botSearchCancel: () => {}
+  };
+  const nativeStartedAt = Date.now();
+  const fourth = makeBot();
+  fourth.maybeBot();
+  await wait(30);
+  check('native Stockfish starts without a thinking pause',
+    nativeCalls.length === 1 && Date.now() - nativeStartedAt < 250, nativeCalls);
+  const request = nativeCalls[0] || {};
+  check('phone 2800 matches the watch Stockfish curve',
+    request.depth === 14 && request.movetime === 1880, request);
+  const beforeNativeWorkers = FakeWorker.created;
+  global.GambitEngine.onNativeEvent(JSON.stringify({
+    event: 'position',
+    requestId: request.requestId,
+    payload: { bestMove: 'e7e5', depth: 14 }
+  }));
+  await wait(20);
+  check('native Stockfish reply is applied as a move',
+    fourth.made.length === 1 && fourth.made[0] === 'e7e5', fourth.made);
+  check('native reply does not start a JS worker',
+    FakeWorker.created === beforeNativeWorkers, FakeWorker.created);
+  delete global.GambitNative;
+
   console.log(`\n${ok} OK, ${fail} FAIL`);
   process.exit(fail ? 1 : 0);
 })();
