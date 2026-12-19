@@ -487,12 +487,14 @@ public class MainActivity extends Activity {
             final String fen;
             final int depth;
             final int movetime;
+            final int skill;
             try {
                 JSONObject request = new JSONObject(requestJson == null ? "{}" : requestJson);
                 requestId = request.optString("requestId", "");
                 fen = request.optString("fen", "");
                 depth = request.optInt("depth", 12);
                 movetime = request.optInt("movetime", 900);
+                skill = request.optInt("skill", -1);
                 if (requestId.isEmpty() || fen.isEmpty()) {
                     emitBot("error", requestId, "Некорректный запрос хода");
                     return;
@@ -514,7 +516,7 @@ public class MainActivity extends Activity {
                 return;
             }
 
-            botStockfish.analyze(positions, depth, movetime, 1, new StockfishEngine.Listener() {
+            botStockfish.analyze(positions, depth, movetime, 1, skill, new StockfishEngine.Listener() {
                 @Override
                 public void onProgress(int done, int total, String bestMove, int currentDepth,
                                        int targetDepth, String scoreType, int score) {

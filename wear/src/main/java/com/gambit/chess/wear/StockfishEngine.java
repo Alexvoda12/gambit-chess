@@ -116,6 +116,12 @@ final class StockfishEngine {
     /** Starts one analysis run.  A previous run is stopped first. */
     synchronized void analyze(JSONArray positions, int depth, int movetime, int multipv,
                               Listener listener) {
+        analyze(positions, depth, movetime, multipv, -1, listener);
+    }
+
+    /** Starts one bot run with an optional Stockfish Skill Level (0-20, -1 = full). */
+    synchronized void analyze(JSONArray positions, int depth, int movetime, int multipv,
+                              int skill, Listener listener) {
         if (!prepareForRun()) {
             listener.onError("Движок уже занят");
             return;
@@ -131,8 +137,9 @@ final class StockfishEngine {
         busy = true;
         cancelled.set(false);
         requestedDepth = clamp(depth, 1, 30);
-        Log.i(TAG, "Starting analysis: positions=" + positions.length() + " depth=" + requestedDepth);
-        worker = new Thread(() -> runAnalysis(positions, depth, movetime, multipv, listener),
+        Log.i(TAG, "Starting analysis: positions=" + positions.length() + " depth=" + requestedDepth
+                + " skill=" + skill);
+        worker = new Thread(() -> runAnalysis(positions, depth, movetime, multipv, skill, listener),
                 "gambit-stockfish");
         try {
             worker.start();
@@ -234,7 +241,7 @@ final class StockfishEngine {
     }
 
     private void runAnalysis(JSONArray positions, int depth, int movetime, int multipv,
-                             Listener listener) {
+                             int skill, Listener listener) {
         final int total = positions == null ? 0 : positions.length();
         final Run run = beginRun(analysisTimeoutMs);
         int done = 0;
@@ -253,6 +260,7 @@ final class StockfishEngine {
             send("setoption name Threads value 1");
             send("setoption name Hash value 16");
             send("setoption name MultiPV value " + clamp(multipv, 1, 5));
+            if (skill >= 0) send("setoption name Skill Level value " + clamp(skill, 0, 20));
             send("setoption name UCI_ShowWDL value true");
             send("isready");
             readUntil("readyok", 8000L, run.deadlineNanos);

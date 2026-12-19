@@ -1397,6 +1397,9 @@
         clockCap = Math.max(120, this.clocks[this.game.turn()] - 180);
       }
       const think = clockCap > 0 ? Math.min(level.time, clockCap) : level.time;
+      // Native Stockfish gets Skill Level from engine-client; this is the
+      // extra chess.com-style blunder layer for weak bots.
+      const blunder = Math.max(0, Math.min(0.25, (level.blunder || 0) * 0.4));
       this.botTimer = setTimeout(() => {
         this.botTimer = 0;
         if (token !== this.token || this.over || !this.active || this.paused || this.pauseDepth > 0) return;
@@ -1404,6 +1407,13 @@
         if (this.game.turn() === this.playerColor) {
           this.thinking = false;
           this.renderStatus();
+          return;
+        }
+        if (blunder > 0 && Math.random() < blunder) {
+          const legal = this.game.moves();
+          this.thinking = false;
+          if (legal.length) this.makeMove(legal[Math.floor(Math.random() * legal.length)]);
+          else this.renderAll(false);
           return;
         }
         const job = this.engineJob(fen, rating, {

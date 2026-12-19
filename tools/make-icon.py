@@ -9,6 +9,7 @@ Source art lives in ``design/`` as plain SVGs:
   icon-adaptive-foreground.svg  108dp adaptive foreground layer (1536px canvas)
   icon-monochrome.svg           108dp Android 13+ themed-icon layer
   icon-maskable.svg             full-bleed icon for the web app manifest
+  icon-watch.svg                Wear OS launcher icon
 
 Usage:  python3 tools/make-icon.py
 
@@ -22,6 +23,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 ICON = ROOT / "design"
 RES = ROOT / "app" / "src" / "main" / "res"
 WWW = ROOT / "app" / "src" / "main" / "assets" / "www"
+WEAR = ROOT / "wear" / "src" / "main" / "res"
 
 # density qualifier -> legacy launcher size (48dp) and adaptive layer size (108dp)
 DENSITIES = {
@@ -34,7 +36,7 @@ DENSITIES = {
 
 OUTPUTS = {
     (ICON / "icon.svg", WWW / "favicon.png"): 48,
-    (ICON / "icon.svg", WWW / "apple-touch-icon.png"): 180,
+    (ICON / "icon-maskable.svg", WWW / "apple-touch-icon.png"): 180,
     (ICON / "icon.svg", WWW / "img" / "icon-192.png"): 192,
     (ICON / "icon.svg", WWW / "img" / "icon-512.png"): 512,
     (ICON / "icon-maskable.svg", WWW / "img" / "icon-maskable-512.png"): 512,
@@ -60,6 +62,8 @@ def main() -> None:
 
     for (src, out), size in OUTPUTS.items():
         render(src, out, size)
+
+    render(ICON / "icon-watch.svg", WEAR / "drawable-nodpi" / "ic_launcher.png", 512)
 
     print("icons rendered")
 

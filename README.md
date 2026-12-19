@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.3.27-81b64c?style=flat-square" alt="Version 1.3.27">
-  <img src="https://img.shields.io/badge/versionCode-72-4aa8df?style=flat-square" alt="versionCode 72">
-  <img src="https://img.shields.io/badge/Wear%20OS-1.3.27-4285f4?style=flat-square" alt="Wear OS 1.3.27">
+  <img src="https://img.shields.io/badge/version-1.3.29-81b64c?style=flat-square" alt="Version 1.3.29">
+  <img src="https://img.shields.io/badge/versionCode-74-4aa8df?style=flat-square" alt="versionCode 74">
+  <img src="https://img.shields.io/badge/Wear%20OS-1.3.29-4285f4?style=flat-square" alt="Wear OS 1.3.29">
   <img src="https://img.shields.io/badge/Android-6.0%2B-3ddc84?style=flat-square" alt="Android 6.0+">
   <img src="https://img.shields.io/badge/play-offline-ff6b6b?style=flat-square" alt="Offline">
 </p>
@@ -108,9 +108,11 @@ board-left / panel-right.
   automatically when opened.
 - **Country picker**: 197 countries and territories with searchable names and flags.
 - **Responsive engine**: in the Android APK bot replies run on native Stockfish with
-  the same depth/time curve as the watch (up to depth 14 and 1.88 s); the browser
-  keeps the JavaScript engine. Analysis arrows and browser review still run in Web
-  Workers, so the menu, pause and navigation stay instant while the bot thinks.
+  the same depth/time curve as the watch (up to depth 14 and 1.88 s), plus a
+  rating-mapped chess.com-style `Skill Level` 0–20 and a controlled blunder
+  layer for weak bots. The browser keeps the JavaScript engine.
+  Analysis arrows and browser review still run in Web Workers, so the menu, pause
+  and navigation stay instant while the bot thinks.
 - **Board themes**: green, wood, blue, lavender, night, maple, plus a dark board
   (`#131f24` / `#23353b`) and a light board (`#ffffff` / `#f2f4f5`). The two new
   boards swap the classic yellow last-move/hint tint for a cool blue accent so it
@@ -333,9 +335,9 @@ gambit-chess/
 
 ## Version
 
-Current phone release: **1.3.27** (`versionCode 72`), package `com.gambit.chess`.
+Current phone release: **1.3.29** (`versionCode 74`), package `com.gambit.chess`.
 
-Current watch release: **1.3.27** (`versionCode 72`), package `com.gambit.chess`.
+Current watch release: **1.3.29** (`versionCode 74`), package `com.gambit.chess`.
 The watch and phone intentionally share a package so the Wearable Data Layer
 can sync them; the old `com.gambit.chess.wear` package is retired.
 
@@ -352,9 +354,10 @@ package and signer; the existing Gambit signer is unchanged.
   <img src="docs/screenshots/icon.png" alt="Gambit app icon" width="88">
 </p>
 
-The launcher icon is drawn as vector art in `design/` (see `design/icon.svg` and the
-adaptive/monochrome layers next to it) and rasterised into Android resources and web
-favicons with `python3 tools/make-icon.py` (requires `resvg`).
+The launcher icon is drawn as vector art in `design/` (see `design/icon.svg`, the
+adaptive/monochrome layers and `design/icon-watch.svg`) and rasterised into Android
+resources and web favicons with `python3 tools/make-icon.py` (requires `resvg`). The
+mark is the classic knight from the built-in `classic` piece set on a lime field.
 
 Prebuilt APK files are not committed to the repository. Build one with the
 commands above.

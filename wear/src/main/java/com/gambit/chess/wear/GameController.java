@@ -415,6 +415,12 @@ final class GameController {
         updateStatus();
         notifyChanged();
 
+        if (shouldBlunder()) {
+            botThinking = false;
+            fallbackBotMove();
+            return;
+        }
+
         try {
             JSONArray positions = new JSONArray();
             JSONObject position = new JSONObject();
@@ -422,7 +428,7 @@ final class GameController {
             position.put("fen", board.getFen());
             positions.put(position);
 
-            engine.analyze(positions, activeDepth(), activeMovetime(), 1,
+            engine.analyze(positions, activeDepth(), activeMovetime(), 1, activeSkill(),
                     new StockfishEngine.Listener() {
                         @Override
                         public void onProgress(int done, int total, String bestMove, int depth,
@@ -601,6 +607,34 @@ final class GameController {
     private int activeMovetime() {
         if (!bot.isProcessor()) return bot.movetime;
         return Math.max(120, Math.min(1900, 120 + (processorRating - 600) * 8 / 10));
+    }
+
+    private int activeSkill() {
+        int rating = bot.isProcessor() ? processorRating : bot.rating;
+        return Math.max(0, Math.min(20, (rating - 600 + 55) / 110));
+    }
+
+    /**
+     * Occasional human-like blunder for weaker bots.  The native Stockfish
+     * Skill Level already selects suboptimal moves; this adds the deliberate
+     * mistake layer that makes 600-1200 feel like their label instead of a
+     * shallow full-strength engine.
+     */
+    private boolean shouldBlunder() {
+        int rating = bot.isProcessor() ? processorRating : bot.rating;
+        if (rating >= 2000) return false;
+        if (rating <= 600) return Math.random() < 0.22;
+        int[] ratings = {600, 800, 1000, 1200, 1500, 1800, 2000};
+        double[] chances = {0.22, 0.152, 0.096, 0.048, 0.024, 0.010, 0.0};
+        double chance = 0.0;
+        for (int i = 1; i < ratings.length; i++) {
+            if (rating <= ratings[i]) {
+                double t = (rating - ratings[i - 1]) / (double) (ratings[i] - ratings[i - 1]);
+                chance = chances[i - 1] + (chances[i] - chances[i - 1]) * t;
+                break;
+            }
+        }
+        return Math.random() < chance;
     }
 
     void setColorChoice(ColorChoice value) {

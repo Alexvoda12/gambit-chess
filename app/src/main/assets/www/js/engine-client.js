@@ -36,14 +36,16 @@
     }
   }
 
-  // Same strength curve as the watch: depth 2-14, 120-1880 ms. The APK runs
-  // this on native Stockfish; the browser fallback keeps the JavaScript levels.
+  // Same strength curve as the watch: depth 2-14, 120-1880 ms, plus Stockfish
+  // Skill Level 0-20 so low-rated bots actually play like their label. The
+  // browser fallback keeps the JavaScript levels (blunder/random there).
   function nativeStrength(rating) {
     const r = Math.max(600, Math.min(2800, Number(rating) || 1200));
     return {
       depth: Math.max(2, Math.min(14, 2 + Math.floor((r - 600) / 170))),
       movetime: Math.max(120, Math.min(1900,
-        120 + Math.floor((r - 600) * 8 / 10)))
+        120 + Math.floor((r - 600) * 8 / 10))),
+      skill: Math.max(0, Math.min(20, Math.round((r - 600) / 110)))
     };
   }
 
@@ -213,7 +215,8 @@
         requestId: job.requestId,
         fen: job.fen,
         depth: job.depth,
-        movetime: job.movetime
+        movetime: job.movetime,
+        skill: job.skill
       }));
     } catch (e) {
       nativeJobs.delete(job.requestId);
@@ -284,6 +287,7 @@
       depth: strength.depth,
       movetime: Math.min(strength.movetime,
         clockCap > 0 ? clockCap : strength.movetime),
+      skill: strength.skill,
       deterministic: !!opts.deterministic,
       native,
       cancelled: false,

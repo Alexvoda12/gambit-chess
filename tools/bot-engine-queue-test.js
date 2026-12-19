@@ -145,7 +145,11 @@ function makeBot() {
     nativeCalls.length === 1 && Date.now() - nativeStartedAt < 250, nativeCalls);
   const request = nativeCalls[0] || {};
   check('phone 2800 matches the watch Stockfish curve',
-    request.depth === 14 && request.movetime === 1880, request);
+    request.depth === 14 && request.movetime === 1880 && request.skill === 20, request);
+  const lowStrength = global.GambitEngine.nativeStrength(600);
+  const midStrength = global.GambitEngine.nativeStrength(1200);
+  check('weak bots get a low Stockfish Skill Level',
+    lowStrength.skill === 0 && lowStrength.depth === 2 && midStrength.skill === 5, { lowStrength, midStrength });
   const beforeNativeWorkers = FakeWorker.created;
   global.GambitEngine.onNativeEvent(JSON.stringify({
     event: 'position',
