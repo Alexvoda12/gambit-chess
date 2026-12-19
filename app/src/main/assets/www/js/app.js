@@ -3,7 +3,7 @@
   'use strict';
   const App = {
     KEY: 'gambit_state_v2',
-    version: '1.3.30',
+    version: '1.3.31',
     U: global.GambitUI,
     D: global.GambitData,
     C: global.ChessEngine,
@@ -781,9 +781,12 @@
     return `<span class="${cls || ''}">${App.U.avatarSVG(App.D.AVATARS[avatarIdx] || App.D.AVATARS[0])}</span>`;
   };
 
-  App.botAvatar = function (bot) {
+  App.botAvatar = function (bot, patricia) {
     if (bot && bot.isProcessor) return App.U.processorAvatar();
-    if (bot && bot.avatarSrc) return App.U.avatarSVG({ src: bot.avatarSrc });
+    if (bot && bot.avatarSrc) {
+      const src = patricia && bot.avatarSrcRed ? bot.avatarSrcRed : bot.avatarSrc;
+      return App.U.avatarSVG({ src });
+    }
     const cfg = App.D.AVATARS[bot && bot.avatar] || App.D.AVATARS[0];
     return App.U.avatarSVG(cfg);
   };
@@ -821,7 +824,7 @@
   App.botRatingText = function (bot) {
     if (!bot) return '';
     if (bot.isProcessor) return 'Сложность ' + bot.rating;
-    if (bot.isSpecial) return '600 → 2800';
+    if (bot.isSpecial) return '300 → 2800';
     return String(bot.rating);
   };
   App.botCase = function (botOrId, form, rating) {
@@ -2226,10 +2229,10 @@
             <span class="cpu-av">${App.botAvatar(mittensBot)}</span>
             <span class="cpu-info">
               <span class="cpu-name">${esc(mittensBot.name)}</span>
-              <span class="cpu-sub">Слабый старт → Патрисия к 10-му ходу</span>
+              <span class="cpu-sub">20 ходов слабый → Патрисия</span>
               <span class="cpu-crowns">${App.crownsHTML(App.botCrowns(mittensBot.id))}</span>
             </span>
-            <span class="cpu-badge">600→2800</span>
+            <span class="cpu-badge">300→2800</span>
           </button>
         </div>
         <div class="mini-label" style="margin-top:16px">Настраиваемый движок</div>
@@ -2314,7 +2317,7 @@
     App.save();
     if (!keepOpen) App.closeTopLayer();
     App.paintHomeChoices();
-    if (!keepOpen) App.toast(b.isProcessor ? `Соперник: ${b.name} · сложность ${b.rating}` : b.isSpecial ? `Соперник: ${b.name} · 600 → 2800` : `Соперник: ${b.name} (${b.rating})`);
+    if (!keepOpen) App.toast(b.isProcessor ? `Соперник: ${b.name} · сложность ${b.rating}` : b.isSpecial ? `Соперник: ${b.name} · 300 → 2800` : `Соперник: ${b.name} (${b.rating})`);
   };
 
   App.openProfile = function () {

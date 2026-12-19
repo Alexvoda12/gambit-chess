@@ -39,11 +39,13 @@
   // Same strength curve as the watch: depth 2-14, 120-1880 ms, plus Stockfish
   // Skill Level 0-20 so low-rated bots actually play like their label. The
   // browser fallback keeps the JavaScript levels (blunder/random there).
+  // Mittens' 300-rated phase goes below the normal bot floor: depth 1, 80 ms.
   function nativeStrength(rating) {
-    const r = Math.max(600, Math.min(2800, Number(rating) || 1200));
+    const r = Math.max(300, Math.min(2800, Number(rating) || 1200));
+    const weak = r < 600;
     return {
-      depth: Math.max(2, Math.min(14, 2 + Math.floor((r - 600) / 170))),
-      movetime: Math.max(120, Math.min(1900,
+      depth: weak ? 1 : Math.max(2, Math.min(14, 2 + Math.floor((r - 600) / 170))),
+      movetime: weak ? 80 : Math.max(120, Math.min(1900,
         120 + Math.floor((r - 600) * 8 / 10))),
       skill: Math.max(0, Math.min(20, Math.round((r - 600) / 110)))
     };

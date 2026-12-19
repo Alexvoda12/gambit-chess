@@ -104,7 +104,7 @@ check('no confirm button in picker body', !body.innerHTML.includes('bot-confirm'
 check('no confirm button label in picker body', !body.innerHTML.includes('Играть с этим ботом'));
 check('bot tiles are rendered', tiles.length === 2);
 check('Mittens special card is rendered', body.innerHTML.includes('Миттенс')
-  && body.innerHTML.includes('600→2800') && body.innerHTML.includes('Патрисия'));
+  && body.innerHTML.includes('300→2800') && body.innerHTML.includes('Патрисия'));
 
 confirmCalls = [];
 tiles[1].fire('click');

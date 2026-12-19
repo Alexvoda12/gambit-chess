@@ -39,8 +39,8 @@ const versionCode = (gradle.match(/versionCode\s+(\d+)/) || [])[1];
 check('wear module is included', read('settings.gradle').includes("include ':wear'"));
 check('wear package is com.gambit.chess', gradle.includes("applicationId 'com.gambit.chess'"));
 check('phone and watch share the Data Layer package', phoneGradle.includes("applicationId 'com.gambit.chess'") && gradle.includes("applicationId 'com.gambit.chess'"));
-check('wear version is 1.3.30', versionName === '1.3.30', versionName);
-check('wear versionCode is 75', versionCode === '75', versionCode);
+check('wear version is 1.3.31', versionName === '1.3.31', versionName);
+check('wear versionCode is 76', versionCode === '76', versionCode);
 check('phone and watch use Google Play services Wearable', phoneGradle.includes('play-services-wearable') && gradle.includes('play-services-wearable'));
 check('phone publishes a gzipped full-state asset', syncBridge.includes('PHONE_PATH') && syncBridge.includes('GZIPOutputStream') && syncBridge.includes('Asset.createFromBytes'));
 check('watch publishes its game and settings as a data item', watchSync.includes('WATCH_PATH') && watchSync.includes('settings.toJson()') && watchSync.includes('game.toSyncJson()'));
@@ -115,8 +115,17 @@ for (const name of ['Тим', 'Мэри', 'Марк', 'Борис', 'София'
   'Александр', 'Движок', 'Миттенс']) {
   check(`bot roster contains ${name}`, controller.includes(`"${name}"`));
 }
-check('Mittens ramps 600 to 2800 by its 10th move',
-  controller.includes('Math.pow(t, 0.55)') && controller.includes('600 + 2200 * mittensProgress()'));
+check('Mittens stays at 300 for 20 moves then snaps to 2800 Patricia',
+  controller.includes('isMittensPatricia() ? 2800 : 300')
+    && controller.includes('botMovesMade() >= 20')
+    && controller.includes('return isMittensPatricia() ? 1.0 : 0.0;'));
+check('Mittens weak phase blunders heavily and searches shallow',
+  controller.includes('!isMittensPatricia() && Math.random() < 0.55')
+    && controller.includes('if (bot.isMittens() && !isMittensPatricia()) return 1;')
+    && controller.includes('if (bot.isMittens() && !isMittensPatricia()) return 80;'));
+check('Patricia mode switches Mittens kitten eyes to red',
+  view.includes('loadAvatarBitmap(17, "mittens-red.png")')
+    && view.includes('game.isMittensPatricia() ? 17 : bot.avatar'));
 check('Mittens requests MultiPV candidates for the Patricia selector',
   controller.includes('bot.isMittens() ? 5 : 1') && controller.includes('chooseMittensMove('));
 check('bot profiles carry strength and search settings', controller.includes('enum Bot {')
@@ -126,13 +135,14 @@ check('bot profiles carry strength and search settings', controller.includes('en
   && controller.includes('activeSkill()') && controller.includes('shouldBlunder()'));
 check('native Stockfish applies Skill Level for bots', engine.includes('Skill Level')
   && engine.includes('int skill') && controller.includes('activeSkill(),'));
-check('bot portraits match the phone roster plus the Mittens kitten', (() => {
+check('bot portraits match the phone roster plus the Mittens kitten pair', (() => {
   const files = fs.readdirSync(path.join(wear, 'src/main/assets/avatars')).filter((file) => file.endsWith('.png'));
-  return files.length === 17 && files.includes('mittens.png');
+  return files.length === 18 && files.includes('mittens.png') && files.includes('mittens-red.png');
 })(), fs.readdirSync(path.join(wear, 'src/main/assets/avatars')));
-check('Mittens uses avatar slot 16 and the watch loads its kitten bitmap',
-  controller.includes('MITTENS("mittens", "Миттенс"') && controller.includes(', 16, 3, 2, 100)')
-    && view.includes('loadAvatarBitmap(16, "mittens.png")'));
+check('Mittens uses avatar slot 16 and the watch loads both kitten bitmaps',
+  controller.includes('MITTENS("mittens", "Миттенс"') && controller.includes(', 16, 3, 1, 80)')
+    && view.includes('loadAvatarBitmap(16, "mittens.png")')
+    && view.includes('loadAvatarBitmap(17, "mittens-red.png")'));
 
 check('settings screen exists', view.includes('private void drawSettings(')
   && view.includes('drawScreenHeader(canvas, "Настройки"'));

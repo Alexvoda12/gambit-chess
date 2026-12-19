@@ -18,8 +18,9 @@
   const RESULT_REVEAL_MS = 1200;
   const RESULT_REVEAL_FINAL_MS = 2400;
   const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
-  const MITTENS_MAX_MOVES = 9;
-  const MITTENS_CURVE = 0.55;
+  const MITTENS_WEAK_MOVES = 20;
+  const MITTENS_WEAK_RATING = 300;
+  const MITTENS_TOP_RATING = 2800;
 
   function materialScore(fen) {
     const board = String(fen || '').split(' ')[0];
@@ -47,11 +48,15 @@
     return raw;
   }
 
-  // Mittens starts at 600 and reaches 2800 on its 10th move.  The exponent
-  // makes the first few moves weak and the ramp steep in the middle.
+  // Mittens gives away the first 20 moves at a very low rating, then snaps
+  // straight into Patricia mode on move 21.
   function mittensProgress(botMoves) {
-    const t = Math.max(0, Math.min(1, (Number(botMoves) || 0) / MITTENS_MAX_MOVES));
-    return Math.pow(t, MITTENS_CURVE);
+    return (Number(botMoves) || 0) >= MITTENS_WEAK_MOVES ? 1 : 0;
+  }
+
+  function mittensRating(botMoves) {
+    return MITTENS_WEAK_RATING
+      + (MITTENS_TOP_RATING - MITTENS_WEAK_RATING) * mittensProgress(botMoves);
   }
 
   // Patricia-style selector: among Stockfish MultiPV candidates prefer checks,
@@ -776,9 +781,13 @@
 
     botRatingNow() {
       if (this.bot && this.bot.isSpecial) {
-        return Math.round(600 + 2200 * mittensProgress(this.botMovesMade()));
+        return Math.round(mittensRating(this.botMovesMade()));
       }
       return this.bot ? this.bot.rating : 0;
+    }
+
+    mittensPatricia() {
+      return !!(this.bot && this.bot.isSpecial && mittensProgress(this.botMovesMade()) > 0);
     }
 
     infoFor(color) {
@@ -791,7 +800,7 @@
         }
         return {
           name: this.bot.name, rating: this.botRatingNow(), flag: this.bot.country,
-          avatar: App.botAvatar(this.bot), isBot: true
+          avatar: App.botAvatar(this.bot, this.mittensPatricia()), isBot: true
         };
       }
       if (color === 'w') {
@@ -1506,7 +1515,7 @@
       let aggression = 0;
       if (mittens) {
         aggression = mittensProgress(this.botMovesMade());
-        rating = Math.round(600 + 2200 * aggression);
+        rating = Math.round(mittensRating(this.botMovesMade()));
       }
       const level = C.levelForRating ? C.levelForRating(rating) : (C.LEVELS[rating] || C.LEVELS[1200]);
       let clockCap = 0;
@@ -1516,7 +1525,8 @@
       const think = clockCap > 0 ? Math.min(level.time, clockCap) : level.time;
       // Native Stockfish gets Skill Level from engine-client; this is the
       // extra chess.com-style blunder layer for weak bots.
-      const blunder = Math.max(0, Math.min(0.25, (level.blunder || 0) * 0.4));
+      let blunder = Math.max(0, Math.min(0.25, (level.blunder || 0) * 0.4));
+      if (mittens) blunder = aggression > 0 ? 0 : 0.55;
       this.botTimer = setTimeout(() => {
         this.botTimer = 0;
         if (token !== this.token || this.over || !this.active || this.paused || this.pauseDepth > 0) return;

@@ -51,7 +51,7 @@ final class GameController {
         JAY("jay", "Джей", "Гроссмейстер атаки", 2700, "CA", 14, 2, 12, 1450),
         ALEXANDER("alexander", "Александр", "Финальный босс", 2800, "RU", 15, 2, 13, 1700),
         PROCESSOR("processor", "Движок", "Настраиваемая сложность", 1200, null, -1, 3, 6, 320),
-        MITTENS("mittens", "Миттенс", "Слабый старт → Патрисия", 600, null, 16, 3, 2, 100);
+        MITTENS("mittens", "Миттенс", "20 ходов слабый → Патрисия", 300, null, 16, 3, 1, 80);
 
         final String id;
         final String name;
@@ -81,7 +81,7 @@ final class GameController {
         }
 
         String subtitle() {
-            if (isMittens()) return "600→2800 · Патрисия";
+            if (isMittens()) return "300→2800 · Патрисия";
             return rating + " · " + tag;
         }
 
@@ -625,27 +625,36 @@ final class GameController {
     }
 
     private int strengthRating() {
-        if (bot.isMittens()) return (int) Math.round(600 + 2200 * mittensProgress());
+        if (bot.isMittens()) return isMittensPatricia() ? 2800 : 300;
         return bot.isProcessor() ? processorRating : bot.rating;
     }
 
-    private double mittensProgress() {
+    private int botMovesMade() {
         int moves = 0;
         for (MoveRecord record : history) {
             if (record.mover != playerSide) moves++;
         }
-        double t = Math.min(1.0, moves / 9.0);
-        return Math.pow(t, 0.55);
+        return moves;
+    }
+
+    boolean isMittensPatricia() {
+        return bot.isMittens() && botMovesMade() >= 20;
+    }
+
+    private double mittensProgress() {
+        return isMittensPatricia() ? 1.0 : 0.0;
     }
 
     private int activeDepth() {
         if (!bot.isProcessor() && !bot.isMittens()) return bot.depth;
+        if (bot.isMittens() && !isMittensPatricia()) return 1;
         int rating = strengthRating();
         return Math.max(2, Math.min(14, 2 + (rating - 600) / 170));
     }
 
     private int activeMovetime() {
         if (!bot.isProcessor() && !bot.isMittens()) return bot.movetime;
+        if (bot.isMittens() && !isMittensPatricia()) return 80;
         int rating = strengthRating();
         return Math.max(120, Math.min(1900, 120 + (rating - 600) * 8 / 10));
     }
@@ -662,6 +671,7 @@ final class GameController {
      * shallow full-strength engine.
      */
     private boolean shouldBlunder() {
+        if (bot.isMittens()) return !isMittensPatricia() && Math.random() < 0.55;
         int rating = strengthRating();
         if (rating >= 2000) return false;
         if (rating <= 600) return Math.random() < 0.22;

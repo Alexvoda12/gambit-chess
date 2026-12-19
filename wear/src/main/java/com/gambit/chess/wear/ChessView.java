@@ -154,6 +154,7 @@ final class ChessView extends View {
             loadAvatarBitmap(i, name);
         }
         loadAvatarBitmap(16, "mittens.png");
+        loadAvatarBitmap(17, "mittens-red.png");
     }
 
     private void loadAvatarBitmap(int key, String name) {
@@ -768,7 +769,7 @@ final class ChessView extends View {
         canvas.drawText(bot.name, left + unit * 0.105f, cy - unit * 0.006f, text);
         text.setTextSize(Math.max(9f, unit * 0.020f));
         text.setColor(cMuted);
-        canvas.drawText(bot.isMittens() ? "600→2800" : String.valueOf(bot.rating), left + unit * 0.105f,
+        canvas.drawText(bot.isMittens() ? "300→2800" : String.valueOf(bot.rating), left + unit * 0.105f,
                 cy + unit * 0.029f, text);
         text.setTextAlign(Paint.Align.CENTER);
 
@@ -823,7 +824,8 @@ final class ChessView extends View {
             drawEngineAvatar(canvas, cx, cy, size * 0.78f);
             return;
         }
-        Bitmap bitmap = avatarBitmaps.get(bot.avatar);
+        int avatarKey = bot.isMittens() && game.isMittensPatricia() ? 17 : bot.avatar;
+        Bitmap bitmap = avatarBitmaps.get(avatarKey);
         float half = size / 2f;
         RectF dst = new RectF(cx - half, cy - half, cx + half, cy + half);
         if (bitmap != null) {

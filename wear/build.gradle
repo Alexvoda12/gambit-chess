@@ -16,8 +16,8 @@ android {
         applicationId 'com.gambit.chess'
         minSdk 30
         targetSdk 34
-        versionCode 75
-        versionName '1.3.30'
+        versionCode 76
+        versionName '1.3.31'
         ndk {
             abiFilters 'armeabi-v7a', 'x86_64'
         }

@@ -29,7 +29,7 @@
     { id: 'jay', name: 'Джей', nameAcc: 'Джея', nameInstr: 'Джеем', rating: 2700, country: 'CA', avatar: 14, tier: 'advanced', tag: 'Гроссмейстер атаки' },
     { id: 'alexander', name: 'Александр', nameAcc: 'Александра', nameInstr: 'Александром', rating: 2800, country: 'RU', avatar: 15, tier: 'advanced', tag: 'Финальный босс' },
     { id: 'processor', name: 'Движок', nameAcc: 'Движок', nameInstr: 'Движком', rating: 1200, country: null, avatar: -1, tier: 'special', isProcessor: true, tag: 'Настраиваемая сложность' },
-    { id: 'mittens', name: 'Миттенс', nameAcc: 'Миттенса', nameInstr: 'Миттенсом', rating: 600, country: null, avatar: 16, avatarSrc: 'img/avatars/mittens.png', tier: 'special', isSpecial: true, tag: 'Слабый старт → Патрисия к 10-му ходу' }
+    { id: 'mittens', name: 'Миттенс', nameAcc: 'Миттенса', nameInstr: 'Миттенсом', rating: 300, country: null, avatar: 16, avatarSrc: 'img/avatars/mittens.png', avatarSrcRed: 'img/avatars/mittens-red.png', tier: 'special', isSpecial: true, tag: '20 ходов слабый → Патрисия' }
   ];
 
   const TIME_CONTROLS = [

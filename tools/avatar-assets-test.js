@@ -65,7 +65,16 @@ for (const name of expected) {
 const mittens = D.BOTS.find((b) => b.id === 'mittens');
 check('Mittens is a separate special bot with a kitten portrait', !!mittens
   && mittens.isSpecial === true && !mittens.isProcessor
-  && mittens.avatarSrc === 'img/avatars/mittens.png' && mittens.avatar === 16);
+  && mittens.avatarSrc === 'img/avatars/mittens.png' && mittens.avatar === 16
+  && mittens.avatarSrcRed === 'img/avatars/mittens-red.png' && mittens.rating === 300);
+const kittenRed = path.join(avatarDir, 'mittens-red.png');
+check('Mittens red-eyed Patricia portrait exists', fs.existsSync(kittenRed));
+if (fs.existsSync(kittenRed)) {
+  const header = readPngHeader(kittenRed);
+  check('Mittens red-eyed portrait is 512x640 8-bit RGBA', !!header
+    && header.width === 512 && header.height === 640
+    && header.bitDepth === 8 && header.colorType === 6, header);
+}
 const kittenFile = path.join(avatarDir, 'mittens.png');
 check('Mittens kitten portrait exists', fs.existsSync(kittenFile));
 if (fs.existsSync(kittenFile)) {

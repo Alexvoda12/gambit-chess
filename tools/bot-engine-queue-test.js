@@ -162,13 +162,13 @@ function makeBot() {
   check('native reply does not start a JS worker',
     FakeWorker.created === beforeNativeWorkers, FakeWorker.created);
 
-  // 5. Mittens (special bot) starts at 600 with MultiPV for the aggressive
-  //    selector, and reaches 2800 on its 10th move.
+  // 5. Mittens (special bot) throws the first 20 moves at 300 with MultiPV
+  //    for the aggressive selector, then snaps to Patricia on move 21.
   const realRandom = Math.random;
   Math.random = () => 0.999;
   const makeMittens = (game) => {
     const s = makeBot();
-    s.bot = { id: 'mittens', name: 'Миттенс', rating: 600, isSpecial: true };
+    s.bot = { id: 'mittens', name: 'Миттенс', rating: 300, isSpecial: true };
     if (game) s.game = game;
     return s;
   };
@@ -177,16 +177,15 @@ function makeBot() {
   mittensFirst.maybeBot();
   await wait(30);
   const mittensFirstRequest = nativeCalls[0] || {};
-  check('Mittens starts weak (600) and asks for 5 candidate lines',
-    mittensFirstRequest.depth === 2 && mittensFirstRequest.movetime === 120
+  check('Mittens starts very weak (300) and asks for 5 candidate lines',
+    mittensFirstRequest.depth === 1 && mittensFirstRequest.movetime === 80
       && mittensFirstRequest.skill === 0 && mittensFirstRequest.multipv === 5,
     mittensFirstRequest);
   const mittensGame = new C.Chess();
-  for (const uci of ['g1f3', 'g8f6', 'f3g1', 'f6g8',
-    'g1f3', 'g8f6', 'f3g1', 'f6g8',
-    'g1f3', 'g8f6', 'f3g1', 'f6g8',
-    'g1f3', 'g8f6', 'f3g1', 'f6g8',
-    'g1f3', 'g8f6', 'f3g1']) {
+  const shuffle = [];
+  for (let i = 0; i < 10; i++) shuffle.push('g1f3', 'g8f6', 'f3g1', 'f6g8');
+  shuffle.push('g1f3');
+  for (const uci of shuffle) {
     if (!mittensGame.move(uci)) throw new Error('bad test move ' + uci);
   }
   nativeCalls.length = 0;
@@ -194,7 +193,7 @@ function makeBot() {
   mittensLate.maybeBot();
   await wait(30);
   const mittensLateRequest = nativeCalls[0] || {};
-  check('Mittens reaches Patricia strength on its 10th move',
+  check('Mittens reaches Patricia strength on its 21st move (after 20 weak moves)',
     mittensLateRequest.depth === 14 && mittensLateRequest.movetime === 1880
       && mittensLateRequest.skill === 20 && mittensLateRequest.multipv === 5,
     mittensLateRequest);
