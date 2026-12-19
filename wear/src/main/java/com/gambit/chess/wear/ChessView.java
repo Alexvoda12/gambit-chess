@@ -151,12 +151,17 @@ final class ChessView extends View {
         avatarBitmaps.clear();
         for (int i = 0; i < 16; i++) {
             String name = "human" + String.format(Locale.US, "%02d", i + 1) + ".png";
-            try (InputStream input = getContext().getAssets().open("avatars/" + name)) {
-                Bitmap bitmap = BitmapFactory.decodeStream(input);
-                if (bitmap != null) avatarBitmaps.put(i, bitmap);
-            } catch (Exception ignored) {
-                // Missing portrait falls back to the player's initial.
-            }
+            loadAvatarBitmap(i, name);
+        }
+        loadAvatarBitmap(16, "mittens.png");
+    }
+
+    private void loadAvatarBitmap(int key, String name) {
+        try (InputStream input = getContext().getAssets().open("avatars/" + name)) {
+            Bitmap bitmap = BitmapFactory.decodeStream(input);
+            if (bitmap != null) avatarBitmaps.put(key, bitmap);
+        } catch (Exception ignored) {
+            // Missing portrait falls back to the player's initial.
         }
     }
 
@@ -627,12 +632,12 @@ final class ChessView extends View {
         float gap = unit * 0.010f;
         float engineH = unit * 0.170f;
         float rowH = unit * 0.108f;
-        int humans = 0;
+        int rows = 0;
         for (GameController.Bot bot : GameController.Bot.values()) {
-            if (!bot.isProcessor()) humans++;
+            if (!bot.isProcessor()) rows++;
         }
         float total = engineH + gap;
-        if (humans > 0) total += humans * rowH + (humans - 1) * gap;
+        if (rows > 0) total += rows * rowH + (rows - 1) * gap;
         botsMaxScroll = Math.max(0f, total - viewportH);
         botsScroll = Math.max(0f, Math.min(botsMaxScroll, botsScroll));
         engineSliderTrack = null;
@@ -643,8 +648,10 @@ final class ChessView extends View {
         float y = viewportTop - botsScroll;
         drawEngineRow(canvas, left, right, y, engineH, viewportTop, viewportBottom);
         y += engineH + gap;
+        drawBotRow(canvas, GameController.Bot.MITTENS, left, right, y, rowH, viewportTop, viewportBottom);
+        y += rowH + gap;
         for (GameController.Bot bot : GameController.Bot.values()) {
-            if (bot.isProcessor()) continue;
+            if (bot.isProcessor() || bot.isMittens()) continue;
             drawBotRow(canvas, bot, left, right, y, rowH, viewportTop, viewportBottom);
             y += rowH + gap;
         }
@@ -761,7 +768,7 @@ final class ChessView extends View {
         canvas.drawText(bot.name, left + unit * 0.105f, cy - unit * 0.006f, text);
         text.setTextSize(Math.max(9f, unit * 0.020f));
         text.setColor(cMuted);
-        canvas.drawText(String.valueOf(bot.rating), left + unit * 0.105f,
+        canvas.drawText(bot.isMittens() ? "600→2800" : String.valueOf(bot.rating), left + unit * 0.105f,
                 cy + unit * 0.029f, text);
         text.setTextAlign(Paint.Align.CENTER);
 

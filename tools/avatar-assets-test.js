@@ -62,6 +62,29 @@ for (const name of expected) {
   hashes.add(hash);
 }
 
+const mittens = D.BOTS.find((b) => b.id === 'mittens');
+check('Mittens is a separate special bot with a kitten portrait', !!mittens
+  && mittens.isSpecial === true && !mittens.isProcessor
+  && mittens.avatarSrc === 'img/avatars/mittens.png' && mittens.avatar === 16);
+const kittenFile = path.join(avatarDir, 'mittens.png');
+check('Mittens kitten portrait exists', fs.existsSync(kittenFile));
+if (fs.existsSync(kittenFile)) {
+  const header = readPngHeader(kittenFile);
+  check('Mittens kitten portrait is 512x640 8-bit RGBA', !!header
+    && header.width === 512 && header.height === 640
+    && header.bitDepth === 8 && header.colorType === 6, header);
+  const hash = crypto.createHash('sha256').update(fs.readFileSync(kittenFile)).digest('hex');
+  check('Mittens kitten portrait is unique', !hashes.has(hash), hash);
+}
+const watchKitten = path.join(root, 'wear/src/main/assets/avatars/mittens.png');
+check('Watch bundles the same kitten portrait', fs.existsSync(watchKitten));
+if (fs.existsSync(watchKitten)) {
+  const header = readPngHeader(watchKitten);
+  check('Watch kitten portrait is 128x160 8-bit RGBA', !!header
+    && header.width === 128 && header.height === 160
+    && header.bitDepth === 8 && header.colorType === 6, header);
+}
+
 const avatarHTML = U.avatarSVG({ src: 'img/avatars/human01.png' });
 check('portrait URLs carry the release cache-bust', avatarHTML.includes('img/avatars/human01.png?v=1.3.23'), avatarHTML);
 global.GambitNative = {};

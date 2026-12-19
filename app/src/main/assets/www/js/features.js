@@ -18,6 +18,104 @@
   const RESULT_REVEAL_MS = 1200;
   const RESULT_REVEAL_FINAL_MS = 2400;
   const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+  const MITTENS_MAX_MOVES = 9;
+  const MITTENS_CURVE = 0.55;
+
+  function materialScore(fen) {
+    const board = String(fen || '').split(' ')[0];
+    let score = 0;
+    for (const ch of board) {
+      const v = VALUE[ch.toLowerCase()] || 0;
+      if (!v) continue;
+      score += ch === ch.toLowerCase() ? -v : v;
+    }
+    return score;
+  }
+
+  function totalMaterial(fen) {
+    const board = String(fen || '').split(' ')[0];
+    let total = 0;
+    for (const ch of board) total += VALUE[ch.toLowerCase()] || 0;
+    return total;
+  }
+
+  function candidateScore(info) {
+    const raw = Number(info && info.score) || 0;
+    if (info && String(info.scoreType || '').toLowerCase() === 'mate') {
+      return raw > 0 ? 100000 - raw * 1000 : -100000 - Math.abs(raw) * 1000;
+    }
+    return raw;
+  }
+
+  // Mittens starts at 600 and reaches 2800 on its 10th move.  The exponent
+  // makes the first few moves weak and the ramp steep in the middle.
+  function mittensProgress(botMoves) {
+    const t = Math.max(0, Math.min(1, (Number(botMoves) || 0) / MITTENS_MAX_MOVES));
+    return Math.pow(t, MITTENS_CURVE);
+  }
+
+  // Patricia-style selector: among Stockfish MultiPV candidates prefer checks,
+  // attacks on the king and pieces thrown forward (especially sacrifices).
+  // Captures that simplify the position are mildly discouraged.
+  function chooseMittensMove(game, multipv, intensity) {
+    intensity = Math.max(0, Math.min(1, Number(intensity) || 0));
+    if (!game || !Array.isArray(multipv) || multipv.length < 2 || intensity <= 0) return null;
+    const rootFen = game.fen();
+    const side = game.turn();
+    const enemy = opp(side);
+    const material = materialScore(rootFen);
+    const materialBefore = side === 'w' ? material : -material;
+    const totalBefore = totalMaterial(rootFen);
+    const deficit = Math.max(0, -materialBefore);
+    const candidates = [];
+    let bestScore = null;
+    for (const info of multipv) {
+      if (!info || !Array.isArray(info.pv) || !info.pv.length) continue;
+      const uci = String(info.pv[0] || '').toLowerCase();
+      if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) continue;
+      const score = candidateScore(info);
+      if (bestScore == null) bestScore = score;
+      candidates.push({ uci, score });
+    }
+    if (!candidates.length) return null;
+    const enemyKing = game.kingSquare(enemy);
+    const enemyKingName = enemyKing >= 0 ? C.util.squareName(enemyKing) : '';
+    let bestUci = null;
+    let bestTotal = -Infinity;
+    for (const cand of candidates) {
+      let trial;
+      try {
+        trial = new C.Chess(rootFen);
+        if (!trial.move(cand.uci)) continue;
+      } catch (e) { continue; }
+      const to = cand.uci.slice(2, 4);
+      const moved = trial.get(to);
+      const movedType = moved ? moved.type : 'p';
+      let aggression = 0;
+      if (trial.inCheck()) aggression += 60;
+      if (moved && moved.color === side && trial.isSquareAttacked(to, enemy)) {
+        const defended = trial.isSquareAttacked(to, side);
+        aggression += (defended ? 70 : 130) + (VALUE[movedType] || 0) * 28;
+      }
+      if (movedType !== 'k' && movedType !== 'p' && enemyKingName) {
+        const df = Math.abs(FILES.indexOf(to[0]) - FILES.indexOf(enemyKingName[0]));
+        const dr = Math.abs(parseInt(to[1], 10) - parseInt(enemyKingName[1], 10));
+        const dist = Math.max(df, dr);
+        if (dist <= 2) aggression += 50;
+        else if (dist <= 3) aggression += 22;
+      }
+      const totalAfter = totalMaterial(trial.fen());
+      if (totalAfter < totalBefore) aggression -= Math.min(60, (totalBefore - totalAfter) * 4);
+      aggression *= 1 + Math.min(0.55, deficit * 0.12);
+      const evalLoss = Math.max(0, bestScore - cand.score);
+      const total = aggression * intensity - evalLoss * 0.35;
+      if (total > bestTotal) {
+        bestTotal = total;
+        bestUci = cand.uci;
+      }
+    }
+    return bestUci;
+  }
 
   function resultRevealDelay(reason) {
     // A mate or stalemate is the one moment the player needs to study the
@@ -670,6 +768,19 @@
       if (App.ui.gameScreen === this) App.ui.gameScreen = null;
     }
 
+    botMovesMade() {
+      let botMoves = 0;
+      for (const m of this.game.history) if (m.color !== this.playerColor) botMoves++;
+      return botMoves;
+    }
+
+    botRatingNow() {
+      if (this.bot && this.bot.isSpecial) {
+        return Math.round(600 + 2200 * mittensProgress(this.botMovesMade()));
+      }
+      return this.bot ? this.bot.rating : 0;
+    }
+
     infoFor(color) {
       if (this.mode === 'bot') {
         if (color === this.playerColor) {
@@ -679,7 +790,7 @@
           };
         }
         return {
-          name: this.bot.name, rating: this.bot.rating, flag: this.bot.country,
+          name: this.bot.name, rating: this.botRatingNow(), flag: this.bot.country,
           avatar: App.botAvatar(this.bot), isBot: true
         };
       }
@@ -1390,7 +1501,13 @@
       this.renderStatus();
       const token = ++this.token;
       const fen = this.game.fen();
-      const rating = this.bot.rating;
+      const mittens = !!(this.bot && this.bot.isSpecial);
+      let rating = this.bot.rating;
+      let aggression = 0;
+      if (mittens) {
+        aggression = mittensProgress(this.botMovesMade());
+        rating = Math.round(600 + 2200 * aggression);
+      }
       const level = C.levelForRating ? C.levelForRating(rating) : (C.LEVELS[rating] || C.LEVELS[1200]);
       let clockCap = 0;
       if (this.clocks && this.clockStarted) {
@@ -1419,7 +1536,8 @@
         const job = this.engineJob(fen, rating, {
           time: think,
           native: true,
-          clockCap
+          clockCap,
+          multipv: mittens ? 5 : 1
         });
         this.botSearch = job;
         const finish = (result) => {
@@ -1435,7 +1553,10 @@
             else this.renderAll(false);
             return;
           }
-          this.makeMove(result.uci);
+          const chosen = (mittens && aggression > 0 && result.multipv)
+            ? chooseMittensMove(this.game, result.multipv, aggression)
+            : null;
+          this.makeMove(chosen || result.uci);
         };
         // A rejected search (engine error, or a cancelled search) still has to
         // release the board, otherwise the bot's turn never ends.

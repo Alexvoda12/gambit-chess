@@ -39,8 +39,8 @@ const versionCode = (gradle.match(/versionCode\s+(\d+)/) || [])[1];
 check('wear module is included', read('settings.gradle').includes("include ':wear'"));
 check('wear package is com.gambit.chess', gradle.includes("applicationId 'com.gambit.chess'"));
 check('phone and watch share the Data Layer package', phoneGradle.includes("applicationId 'com.gambit.chess'") && gradle.includes("applicationId 'com.gambit.chess'"));
-check('wear version is 1.3.29', versionName === '1.3.29', versionName);
-check('wear versionCode is 74', versionCode === '74', versionCode);
+check('wear version is 1.3.30', versionName === '1.3.30', versionName);
+check('wear versionCode is 75', versionCode === '75', versionCode);
 check('phone and watch use Google Play services Wearable', phoneGradle.includes('play-services-wearable') && gradle.includes('play-services-wearable'));
 check('phone publishes a gzipped full-state asset', syncBridge.includes('PHONE_PATH') && syncBridge.includes('GZIPOutputStream') && syncBridge.includes('Asset.createFromBytes'));
 check('watch publishes its game and settings as a data item', watchSync.includes('WATCH_PATH') && watchSync.includes('settings.toJson()') && watchSync.includes('game.toSyncJson()'));
@@ -112,9 +112,13 @@ check('engine rating uses a draggable slider', view.includes('engineSliderTrack'
   && !view.includes('drawRoundButton'));
 for (const name of ['Тим', 'Мэри', 'Марк', 'Борис', 'София', 'Аиша', 'Елена',
   'Дэниел', 'Рафаэль', 'Анна', 'Зоя', 'Оскар', 'Мия', 'Клара', 'Джей',
-  'Александр', 'Движок']) {
+  'Александр', 'Движок', 'Миттенс']) {
   check(`bot roster contains ${name}`, controller.includes(`"${name}"`));
 }
+check('Mittens ramps 600 to 2800 by its 10th move',
+  controller.includes('Math.pow(t, 0.55)') && controller.includes('600 + 2200 * mittensProgress()'));
+check('Mittens requests MultiPV candidates for the Patricia selector',
+  controller.includes('bot.isMittens() ? 5 : 1') && controller.includes('chooseMittensMove('));
 check('bot profiles carry strength and search settings', controller.includes('enum Bot {')
   && controller.includes('bot.depth') && controller.includes('bot.movetime')
   && controller.includes('String subtitle()') && controller.includes('processorRating')
@@ -122,8 +126,13 @@ check('bot profiles carry strength and search settings', controller.includes('en
   && controller.includes('activeSkill()') && controller.includes('shouldBlunder()'));
 check('native Stockfish applies Skill Level for bots', engine.includes('Skill Level')
   && engine.includes('int skill') && controller.includes('activeSkill(),'));
-check('bot portraits match the phone roster',
-  fs.readdirSync(path.join(wear, 'src/main/assets/avatars')).filter((file) => file.endsWith('.png')).length === 16);
+check('bot portraits match the phone roster plus the Mittens kitten', (() => {
+  const files = fs.readdirSync(path.join(wear, 'src/main/assets/avatars')).filter((file) => file.endsWith('.png'));
+  return files.length === 17 && files.includes('mittens.png');
+})(), fs.readdirSync(path.join(wear, 'src/main/assets/avatars')));
+check('Mittens uses avatar slot 16 and the watch loads its kitten bitmap',
+  controller.includes('MITTENS("mittens", "Миттенс"') && controller.includes(', 16, 3, 2, 100)')
+    && view.includes('loadAvatarBitmap(16, "mittens.png")'));
 
 check('settings screen exists', view.includes('private void drawSettings(')
   && view.includes('drawScreenHeader(canvas, "Настройки"'));

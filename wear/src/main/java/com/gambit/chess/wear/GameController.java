@@ -8,6 +8,7 @@ import android.util.Log;
 import com.github.bhlangonijr.chesslib.Board;
 import com.github.bhlangonijr.chesslib.MoveBackup;
 import com.github.bhlangonijr.chesslib.Piece;
+import com.github.bhlangonijr.chesslib.PieceType;
 import com.github.bhlangonijr.chesslib.Side;
 import com.github.bhlangonijr.chesslib.Square;
 import com.github.bhlangonijr.chesslib.move.Move;
@@ -49,7 +50,8 @@ final class GameController {
         KLARA("klara", "Клара", "Почти непобедима", 2550, "DE", 13, 2, 11, 1250),
         JAY("jay", "Джей", "Гроссмейстер атаки", 2700, "CA", 14, 2, 12, 1450),
         ALEXANDER("alexander", "Александр", "Финальный босс", 2800, "RU", 15, 2, 13, 1700),
-        PROCESSOR("processor", "Движок", "Настраиваемая сложность", 1200, null, -1, 3, 6, 320);
+        PROCESSOR("processor", "Движок", "Настраиваемая сложность", 1200, null, -1, 3, 6, 320),
+        MITTENS("mittens", "Миттенс", "Слабый старт → Патрисия", 600, null, 16, 3, 2, 100);
 
         final String id;
         final String name;
@@ -79,11 +81,16 @@ final class GameController {
         }
 
         String subtitle() {
+            if (isMittens()) return "600→2800 · Патрисия";
             return rating + " · " + tag;
         }
 
         boolean isProcessor() {
             return this == PROCESSOR;
+        }
+
+        boolean isMittens() {
+            return this == MITTENS;
         }
 
         static Bot byId(String id) {
@@ -128,6 +135,16 @@ final class GameController {
             this.move = move;
             this.captured = captured == null ? Piece.NONE : captured;
             this.mover = mover;
+        }
+    }
+
+    private static final class MittensCandidate {
+        final String uci;
+        final double score;
+
+        MittensCandidate(String uci, double score) {
+            this.uci = uci;
+            this.score = score;
         }
     }
 
@@ -428,7 +445,8 @@ final class GameController {
             position.put("fen", board.getFen());
             positions.put(position);
 
-            engine.analyze(positions, activeDepth(), activeMovetime(), 1, activeSkill(),
+            engine.analyze(positions, activeDepth(), activeMovetime(),
+                    bot.isMittens() ? 5 : 1, activeSkill(),
                     new StockfishEngine.Listener() {
                         @Override
                         public void onProgress(int done, int total, String bestMove, int depth,
@@ -450,7 +468,14 @@ final class GameController {
                             main.post(() -> {
                                 if (generation != botGeneration || gameOver) return;
                                 botThinking = false;
-                                Move move = findMoveByUci(uci);
+                                String chosen = uci;
+                                if (bot.isMittens()) {
+                                    double progress = mittensProgress();
+                                    if (progress > 0) {
+                                        chosen = chooseMittensMove(result, uci, progress);
+                                    }
+                                }
+                                Move move = findMoveByUci(chosen);
                                 if (move != null) playMove(move);
                                 else fallbackBotMove();
                             });
@@ -599,18 +624,34 @@ final class GameController {
         }
     }
 
+    private int strengthRating() {
+        if (bot.isMittens()) return (int) Math.round(600 + 2200 * mittensProgress());
+        return bot.isProcessor() ? processorRating : bot.rating;
+    }
+
+    private double mittensProgress() {
+        int moves = 0;
+        for (MoveRecord record : history) {
+            if (record.mover != playerSide) moves++;
+        }
+        double t = Math.min(1.0, moves / 9.0);
+        return Math.pow(t, 0.55);
+    }
+
     private int activeDepth() {
-        if (!bot.isProcessor()) return bot.depth;
-        return Math.max(2, Math.min(14, 2 + (processorRating - 600) / 170));
+        if (!bot.isProcessor() && !bot.isMittens()) return bot.depth;
+        int rating = strengthRating();
+        return Math.max(2, Math.min(14, 2 + (rating - 600) / 170));
     }
 
     private int activeMovetime() {
-        if (!bot.isProcessor()) return bot.movetime;
-        return Math.max(120, Math.min(1900, 120 + (processorRating - 600) * 8 / 10));
+        if (!bot.isProcessor() && !bot.isMittens()) return bot.movetime;
+        int rating = strengthRating();
+        return Math.max(120, Math.min(1900, 120 + (rating - 600) * 8 / 10));
     }
 
     private int activeSkill() {
-        int rating = bot.isProcessor() ? processorRating : bot.rating;
+        int rating = strengthRating();
         return Math.max(0, Math.min(20, (rating - 600 + 55) / 110));
     }
 
@@ -621,7 +662,7 @@ final class GameController {
      * shallow full-strength engine.
      */
     private boolean shouldBlunder() {
-        int rating = bot.isProcessor() ? processorRating : bot.rating;
+        int rating = strengthRating();
         if (rating >= 2000) return false;
         if (rating <= 600) return Math.random() < 0.22;
         int[] ratings = {600, 800, 1000, 1200, 1500, 1800, 2000};
@@ -635,6 +676,123 @@ final class GameController {
             }
         }
         return Math.random() < chance;
+    }
+
+    private double candidateScore(JSONObject info) {
+        double raw = info.optDouble("score", 0);
+        if ("mate".equalsIgnoreCase(info.optString("scoreType", "cp"))) {
+            return raw > 0 ? 100000 - raw * 1000 : -100000 - Math.abs(raw) * 1000;
+        }
+        return raw;
+    }
+
+    private int pieceValue(PieceType type) {
+        if (type == PieceType.PAWN) return 1;
+        if (type == PieceType.KNIGHT || type == PieceType.BISHOP) return 3;
+        if (type == PieceType.ROOK) return 5;
+        if (type == PieceType.QUEEN) return 9;
+        return 0;
+    }
+
+    private int materialFor(Side side) {
+        int score = 0;
+        for (Square square : Square.values()) {
+            if (square == Square.NONE) continue;
+            Piece piece = board.getPiece(square);
+            if (piece != null && piece != Piece.NONE && piece.getPieceSide() == side) {
+                score += pieceValue(piece.getPieceType());
+            }
+        }
+        return score;
+    }
+
+    private int totalMaterial() {
+        return materialFor(Side.WHITE) + materialFor(Side.BLACK);
+    }
+
+    /**
+     * Patricia-style move choice for Mittens.  Stockfish supplies the top
+     * MultiPV candidates; we prefer checks, king attacks and pieces thrown
+     * forward (including sacrifices), while mildly avoiding simplifications.
+     * It never replaces the best move with an illegal or unseen candidate.
+     */
+    private String chooseMittensMove(JSONObject result, String fallback, double intensity) {
+        if (result == null || intensity <= 0) return fallback;
+        JSONArray multi = result.optJSONArray("multipv");
+        if (multi == null || multi.length() < 2) return fallback;
+        List<MittensCandidate> candidates = new ArrayList<>();
+        double bestScore = 0;
+        boolean haveBest = false;
+        for (int i = 0; i < multi.length(); i++) {
+            JSONObject info = multi.optJSONObject(i);
+            if (info == null) continue;
+            JSONArray pv = info.optJSONArray("pv");
+            if (pv == null || pv.length() == 0) continue;
+            String uci = pv.optString(0, "").trim().toLowerCase();
+            if (!uci.matches("[a-h][1-8][a-h][1-8][qrbn]?")) continue;
+            double score = candidateScore(info);
+            if (!haveBest) {
+                bestScore = score;
+                haveBest = true;
+            }
+            candidates.add(new MittensCandidate(uci, score));
+        }
+        if (candidates.isEmpty()) return fallback;
+
+        Side botSide = board.getSideToMove();
+        Side enemySide = botSide == Side.WHITE ? Side.BLACK : Side.WHITE;
+        int material = materialFor(botSide);
+        int totalBefore = totalMaterial();
+        double deficit = Math.max(0, -material);
+        double bestTotal = Double.NEGATIVE_INFINITY;
+        String bestUci = fallback;
+        for (MittensCandidate candidate : candidates) {
+            Move move = findMoveByUci(candidate.uci);
+            if (move == null) continue;
+            Piece moving = board.getPiece(move.getFrom());
+            if (moving == null || moving == Piece.NONE) continue;
+            PieceType type = moving.getPieceType();
+            if (!board.doMove(move)) continue;
+            double aggression = 0;
+            try {
+                if (board.isKingAttacked()) aggression += 60;
+                boolean enPrise = false;
+                for (Move reply : board.legalMoves()) {
+                    if (reply.getTo() == move.getTo()) {
+                        enPrise = true;
+                        break;
+                    }
+                }
+                if (enPrise) aggression += 130 + pieceValue(type) * 28;
+                if (type != PieceType.KING && type != PieceType.PAWN) {
+                    Square king = board.getKingSquare(enemySide);
+                    if (king != null && king != Square.NONE) {
+                        int to = move.getTo().ordinal();
+                        int ks = king.ordinal();
+                        int df = Math.abs((to % 8) - (ks % 8));
+                        int dr = Math.abs((to / 8) - (ks / 8));
+                        int dist = Math.max(df, dr);
+                        if (dist <= 2) aggression += 50;
+                        else if (dist <= 3) aggression += 22;
+                    }
+                }
+                int totalAfter = totalMaterial();
+                if (totalAfter < totalBefore) {
+                    aggression -= Math.min(60, (totalBefore - totalAfter) * 4);
+                }
+            } finally {
+                board.undoMove();
+            }
+            // Being down material feeds Patricia's attacking bias.
+            aggression *= 1 + Math.min(0.55, deficit * 0.12);
+            double evalLoss = Math.max(0, bestScore - candidate.score);
+            double total = aggression * intensity - evalLoss * 0.35;
+            if (total > bestTotal) {
+                bestTotal = total;
+                bestUci = candidate.uci;
+            }
+        }
+        return bestUci;
     }
 
     void setColorChoice(ColorChoice value) {

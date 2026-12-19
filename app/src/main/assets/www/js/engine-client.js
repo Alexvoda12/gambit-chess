@@ -78,8 +78,10 @@
     if (event === 'position') {
       nativeJobs.delete(message.requestId);
       const result = uciResult(payload.bestMove, payload.depth || job.depth);
-      if (result) settle(job, true, result);
-      else settle(job, false, new Error('Stockfish returned no move'));
+      if (result) {
+        result.multipv = Array.isArray(payload.multipv) ? payload.multipv : [];
+        settle(job, true, result);
+      } else settle(job, false, new Error('Stockfish returned no move'));
     } else if (event === 'error') {
       nativeJobs.delete(message.requestId);
       settle(job, false, new Error(
@@ -216,7 +218,8 @@
         fen: job.fen,
         depth: job.depth,
         movetime: job.movetime,
-        skill: job.skill
+        skill: job.skill,
+        multipv: job.multipv
       }));
     } catch (e) {
       nativeJobs.delete(job.requestId);
@@ -288,6 +291,7 @@
       movetime: Math.min(strength.movetime,
         clockCap > 0 ? clockCap : strength.movetime),
       skill: strength.skill,
+      multipv: Math.max(1, Math.min(5, Number(opts.multipv) || 1)),
       deterministic: !!opts.deterministic,
       native,
       cancelled: false,

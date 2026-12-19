@@ -161,6 +161,44 @@ function makeBot() {
     fourth.made.length === 1 && fourth.made[0] === 'e7e5', fourth.made);
   check('native reply does not start a JS worker',
     FakeWorker.created === beforeNativeWorkers, FakeWorker.created);
+
+  // 5. Mittens (special bot) starts at 600 with MultiPV for the aggressive
+  //    selector, and reaches 2800 on its 10th move.
+  const realRandom = Math.random;
+  Math.random = () => 0.999;
+  const makeMittens = (game) => {
+    const s = makeBot();
+    s.bot = { id: 'mittens', name: 'Миттенс', rating: 600, isSpecial: true };
+    if (game) s.game = game;
+    return s;
+  };
+  nativeCalls.length = 0;
+  const mittensFirst = makeMittens();
+  mittensFirst.maybeBot();
+  await wait(30);
+  const mittensFirstRequest = nativeCalls[0] || {};
+  check('Mittens starts weak (600) and asks for 5 candidate lines',
+    mittensFirstRequest.depth === 2 && mittensFirstRequest.movetime === 120
+      && mittensFirstRequest.skill === 0 && mittensFirstRequest.multipv === 5,
+    mittensFirstRequest);
+  const mittensGame = new C.Chess();
+  for (const uci of ['g1f3', 'g8f6', 'f3g1', 'f6g8',
+    'g1f3', 'g8f6', 'f3g1', 'f6g8',
+    'g1f3', 'g8f6', 'f3g1', 'f6g8',
+    'g1f3', 'g8f6', 'f3g1', 'f6g8',
+    'g1f3', 'g8f6', 'f3g1']) {
+    if (!mittensGame.move(uci)) throw new Error('bad test move ' + uci);
+  }
+  nativeCalls.length = 0;
+  const mittensLate = makeMittens(mittensGame);
+  mittensLate.maybeBot();
+  await wait(30);
+  const mittensLateRequest = nativeCalls[0] || {};
+  check('Mittens reaches Patricia strength on its 10th move',
+    mittensLateRequest.depth === 14 && mittensLateRequest.movetime === 1880
+      && mittensLateRequest.skill === 20 && mittensLateRequest.multipv === 5,
+    mittensLateRequest);
+  Math.random = realRandom;
   delete global.GambitNative;
 
   console.log(`\n${ok} OK, ${fail} FAIL`);

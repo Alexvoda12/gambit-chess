@@ -3,7 +3,7 @@
   'use strict';
   const App = {
     KEY: 'gambit_state_v2',
-    version: '1.3.29',
+    version: '1.3.30',
     U: global.GambitUI,
     D: global.GambitData,
     C: global.ChessEngine,
@@ -443,7 +443,7 @@
     const hadRatingSnapshot = !!(rawData && rawData.stats && rawData.stats.ratingSnapshot);
     const hadBotId = !!(rawData && rawData.prefs && rawData.prefs.botId);
     if (!hadBotId && s.prefs.botRating != null) {
-      const legacy = App.D.BOTS.find((b) => !b.isProcessor && b.rating === Number(s.prefs.botRating));
+      const legacy = App.D.BOTS.find((b) => !b.isProcessor && !b.isSpecial && b.rating === Number(s.prefs.botRating));
       if (legacy) s.prefs.botId = legacy.id;
     }
     s.prefs.processorRating = App.D.normalizeCpuRating(s.prefs.processorRating);
@@ -783,6 +783,7 @@
 
   App.botAvatar = function (bot) {
     if (bot && bot.isProcessor) return App.U.processorAvatar();
+    if (bot && bot.avatarSrc) return App.U.avatarSVG({ src: bot.avatarSrc });
     const cfg = App.D.AVATARS[bot && bot.avatar] || App.D.AVATARS[0];
     return App.U.avatarSVG(cfg);
   };
@@ -809,7 +810,7 @@
   };
   App.botLevelLabel = function (bot) {
     if (!bot) return '';
-    if (bot.isProcessor) return 'Особый';
+    if (bot.isProcessor || bot.isSpecial) return 'Особый';
     const labels = { beginner: 'Новичок', intermediate: 'Средний', advanced: 'Продвинутый' };
     return labels[bot.tier] || '';
   };
@@ -819,7 +820,9 @@
   };
   App.botRatingText = function (bot) {
     if (!bot) return '';
-    return bot.isProcessor ? 'Сложность ' + bot.rating : String(bot.rating);
+    if (bot.isProcessor) return 'Сложность ' + bot.rating;
+    if (bot.isSpecial) return '600 → 2800';
+    return String(bot.rating);
   };
   App.botCase = function (botOrId, form, rating) {
     const bot = typeof botOrId === 'string' ? App.D.getBot(botOrId, rating) : botOrId;
@@ -1381,10 +1384,10 @@
           <span class="opp-avatar">${App.botAvatar(bot)}</span>
           <span class="opp-meta">
             <span class="opp-name">${esc(bot.name)}</span>
-            <span class="opp-rating">${bot.isProcessor ? `${App.icon('cpu', 15)} Сложность ${bot.rating}` : `${bot.rating} ${App.flag(bot.country, 17)}`} ${App.crownsHTML(App.botCrowns(bot.id))}</span>
+            <span class="opp-rating">${bot.isProcessor ? `${App.icon('cpu', 15)} Сложность ${bot.rating}` : bot.isSpecial ? App.botRatingText(bot) : `${bot.rating} ${App.flag(bot.country, 17)}`} ${App.crownsHTML(App.botCrowns(bot.id))}</span>
             <span class="opp-tag">${esc(App.botTag(bot))}</span>
           </span>
-          <span class="bot-level-badge ${bot.isProcessor ? 'special' : ''}">${App.botLevelLabel(bot)}</span>
+          <span class="bot-level-badge ${(bot.isProcessor || bot.isSpecial) ? 'special' : ''}">${App.botLevelLabel(bot)}</span>
         </div>
         <div class="mini-label" style="margin-top:16px">Контроль времени</div>
         <div class="time-chips">
@@ -1438,14 +1441,16 @@
     if (rating) {
       rating.innerHTML = bot.isProcessor
         ? `${App.icon('cpu', 15)} Сложность ${bot.rating} ${App.crownsHTML(App.botCrowns(bot.id))}`
-        : `${bot.rating} ${App.flag(bot.country, 17)} ${App.crownsHTML(App.botCrowns(bot.id))}`;
+        : bot.isSpecial
+          ? `${App.botRatingText(bot)} ${App.crownsHTML(App.botCrowns(bot.id))}`
+          : `${bot.rating} ${App.flag(bot.country, 17)} ${App.crownsHTML(App.botCrowns(bot.id))}`;
     }
     const tag = hero.querySelector('.opp-tag');
     if (tag) tag.textContent = App.botTag(bot);
     const level = hero.querySelector('.bot-level-badge');
     if (level) {
       level.textContent = App.botLevelLabel(bot);
-      level.classList.toggle('special', !!bot.isProcessor);
+      level.classList.toggle('special', !!(bot.isProcessor || bot.isSpecial));
     }
   };
 
@@ -2212,15 +2217,28 @@
       const cpu = App.D.normalizeCpuRating(draft.processorRating);
       const selected = draft.botId;
       const cpuBot = App.D.getBot('processor', cpu);
-      const list = App.D.BOTS.filter((b) => !b.isProcessor && b.tier === tier);
+      const mittensBot = App.D.getBot('mittens');
+      const list = App.D.BOTS.filter((b) => !b.isProcessor && !b.isSpecial && b.tier === tier);
       body.innerHTML = `
-        <div class="mini-label" style="margin-top:12px">Особый соперник</div>
+        <div class="mini-label" style="margin-top:12px">Особый бот</div>
+        <div class="cpu-picker ${selected === 'mittens' ? 'selected' : ''}" id="mittensPicker">
+          <button class="cpu-picker-head" id="mittensSelect">
+            <span class="cpu-av">${App.botAvatar(mittensBot)}</span>
+            <span class="cpu-info">
+              <span class="cpu-name">${esc(mittensBot.name)}</span>
+              <span class="cpu-sub">Слабый старт → Патрисия к 10-му ходу</span>
+              <span class="cpu-crowns">${App.crownsHTML(App.botCrowns(mittensBot.id))}</span>
+            </span>
+            <span class="cpu-badge">600→2800</span>
+          </button>
+        </div>
+        <div class="mini-label" style="margin-top:16px">Настраиваемый движок</div>
         <div class="cpu-picker ${selected === 'processor' ? 'selected' : ''}" id="cpuPicker">
           <button class="cpu-picker-head" id="cpuSelect">
             <span class="cpu-av">${App.botAvatar(cpuBot)}</span>
             <span class="cpu-info">
               <span class="cpu-name">${esc(cpuBot.name)}</span>
-              <span class="cpu-sub">Настраиваемая сложность</span>
+              <span class="cpu-sub">Своя сложность от 600 до 2800</span>
               <span class="cpu-crowns">${App.crownsHTML(App.botCrowns('processor'))}</span>
             </span>
             <span class="cpu-badge">${cpu}</span>
@@ -2245,6 +2263,7 @@
       body.querySelectorAll('[data-tier]').forEach((el) => el.addEventListener('click', () => { tier = el.dataset.tier; render(panel); }));
       body.querySelectorAll('.bot-tile').forEach((el) => el.addEventListener('click', () => selectId(el.dataset.id)));
       const cpuEl = body.querySelector('#cpuPicker');
+      const mittensEl = body.querySelector('#mittensPicker');
       const range = body.querySelector('#cpuRange');
       const paintRange = (value) => {
         const v = App.D.normalizeCpuRating(value);
@@ -2253,9 +2272,12 @@
         body.querySelector('#cpuRatingLabel').textContent = v;
         body.querySelector('.cpu-badge').textContent = v;
         cpuEl.classList.add('selected');
+        if (mittensEl) mittensEl.classList.remove('selected');
         body.querySelectorAll('.bot-tile').forEach((el) => el.classList.remove('selected'));
       };
       body.querySelector('#cpuSelect').addEventListener('click', () => selectId('processor'));
+      const mittensSelect = body.querySelector('#mittensSelect');
+      if (mittensSelect) mittensSelect.addEventListener('click', () => selectId('mittens'));
       range.addEventListener('input', () => paintRange(range.value));
       range.addEventListener('change', () => { paintRange(range.value); App.haptic(6); App.confirmBot(true); });
     };
@@ -2292,7 +2314,7 @@
     App.save();
     if (!keepOpen) App.closeTopLayer();
     App.paintHomeChoices();
-    if (!keepOpen) App.toast(b.isProcessor ? `Соперник: ${b.name} · сложность ${b.rating}` : `Соперник: ${b.name} (${b.rating})`);
+    if (!keepOpen) App.toast(b.isProcessor ? `Соперник: ${b.name} · сложность ${b.rating}` : b.isSpecial ? `Соперник: ${b.name} · 600 → 2800` : `Соперник: ${b.name} (${b.rating})`);
   };
 
   App.openProfile = function () {

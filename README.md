@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.3.29-81b64c?style=flat-square" alt="Version 1.3.29">
-  <img src="https://img.shields.io/badge/versionCode-74-4aa8df?style=flat-square" alt="versionCode 74">
-  <img src="https://img.shields.io/badge/Wear%20OS-1.3.29-4285f4?style=flat-square" alt="Wear OS 1.3.29">
+  <img src="https://img.shields.io/badge/version-1.3.30-81b64c?style=flat-square" alt="Version 1.3.30">
+  <img src="https://img.shields.io/badge/versionCode-75-4aa8df?style=flat-square" alt="versionCode 75">
+  <img src="https://img.shields.io/badge/Wear%20OS-1.3.30-4285f4?style=flat-square" alt="Wear OS 1.3.30">
   <img src="https://img.shields.io/badge/Android-6.0%2B-3ddc84?style=flat-square" alt="Android 6.0+">
   <img src="https://img.shields.io/badge/play-offline-ff6b6b?style=flat-square" alt="Offline">
 </p>
@@ -113,6 +113,15 @@ board-left / panel-right.
   layer for weak bots. The browser keeps the JavaScript engine.
   Analysis arrows and browser review still run in Web Workers, so the menu, pause
   and navigation stay instant while the bot thinks.
+- **Mittens special opponent**: starts as a weak 600 bot and ramps very quickly
+  to 2800 on its 10th move. From the first move it asks Stockfish for MultiPV
+  candidates and, as the ramp rises, prefers checks, king attacks and pieces
+  thrown forward — including sacrifices — while avoiding simplification. Being
+  down material increases the aggression bias. The result is a home-grown
+  Patricia-style attacker rather than a separate 3500 engine. Mittens is
+  available on both phone and watch and syncs like every other bot. It is a
+  standalone opponent with its own orange-kitten portrait and a dedicated
+  «Особый бот» card, not a variant of the adjustable engine.
 - **Board themes**: green, wood, blue, lavender, night, maple, plus a dark board
   (`#131f24` / `#23353b`) and a light board (`#ffffff` / `#f2f4f5`). The two new
   boards swap the classic yellow last-move/hint tint for a cool blue accent so it
@@ -335,9 +344,9 @@ gambit-chess/
 
 ## Version
 
-Current phone release: **1.3.29** (`versionCode 74`), package `com.gambit.chess`.
+Current phone release: **1.3.30** (`versionCode 75`), package `com.gambit.chess`.
 
-Current watch release: **1.3.29** (`versionCode 74`), package `com.gambit.chess`.
+Current watch release: **1.3.30** (`versionCode 75`), package `com.gambit.chess`.
 The watch and phone intentionally share a package so the Wearable Data Layer
 can sync them; the old `com.gambit.chess.wear` package is retired.
 

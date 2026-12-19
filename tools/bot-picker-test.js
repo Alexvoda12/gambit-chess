@@ -47,7 +47,9 @@ App.D = {
   normalizeCpuRating: (v) => Math.max(800, Math.min(2400, Math.round((Number(v) || 1200) / 100) * 100)),
   getBot: (id, rating) => (id === 'processor'
     ? { id: 'processor', name: 'Процессор', rating, isProcessor: true }
-    : (bots.find((b) => b.id === id) || bots[0])),
+    : id === 'mittens'
+      ? { id: 'mittens', name: 'Миттенс', rating: 600, isSpecial: true, tag: 'Слабый старт → Патрисия к 10-му ходу' }
+      : (bots.find((b) => b.id === id) || bots[0])),
   AVATARS: []
 };
 App.state = { prefs: { botId: 'sofia', botRating: 1200, processorRating: 1200 } };
@@ -72,6 +74,7 @@ const range = makeElement({ value: '1200' });
 const label = makeElement();
 const badge = makeElement();
 const cpuSelect = makeElement();
+const mittensSelect = makeElement();
 body.querySelectorAll = (sel) => {
   if (sel === '.bot-tile') return tiles;
   if (sel === '[data-tier]') return tierButtons;
@@ -82,7 +85,9 @@ body.querySelector = (sel) => ({
   '#cpuRange': range,
   '#cpuRatingLabel': label,
   '.cpu-badge': badge,
-  '#cpuSelect': cpuSelect
+  '#cpuSelect': cpuSelect,
+  '#mittensPicker': makeElement(),
+  '#mittensSelect': mittensSelect
 }[sel] || null);
 const panel = makeElement();
 panel.querySelector = (sel) => (sel === '.bot-picker-body' ? body : null);
@@ -98,6 +103,8 @@ sheetOpts.onMount(panel);
 check('no confirm button in picker body', !body.innerHTML.includes('bot-confirm'));
 check('no confirm button label in picker body', !body.innerHTML.includes('Играть с этим ботом'));
 check('bot tiles are rendered', tiles.length === 2);
+check('Mittens special card is rendered', body.innerHTML.includes('Миттенс')
+  && body.innerHTML.includes('600→2800') && body.innerHTML.includes('Патрисия'));
 
 confirmCalls = [];
 tiles[1].fire('click');
@@ -107,6 +114,10 @@ check('tapping a bot closes the picker (no keepOpen)', confirmCalls[0] === false
 confirmCalls = [];
 cpuSelect.fire('click');
 check('tapping the processor card picks it immediately', confirmCalls.length === 1 && confirmCalls[0] === false, confirmCalls);
+
+confirmCalls = [];
+mittensSelect.fire('click');
+check('tapping Mittens picks the special opponent immediately', confirmCalls.length === 1 && confirmCalls[0] === false, confirmCalls);
 
 confirmCalls = [];
 range.value = '1800';
